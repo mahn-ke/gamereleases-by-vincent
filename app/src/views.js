@@ -317,8 +317,10 @@ function avatar(user, size = '') {
 }
 
 function followButton(person, ctx, returnTo) {
-    if (!ctx.user || person.id === ctx.user.id) return '';
     const { t } = ctx;
+    // Signed out: following starts with the SSO login and comes back here
+    if (!ctx.user) return html`<a class="button follow-form" href="/login${query({ return: returnTo })}">${t('follow')}</a>`;
+    if (person.id === ctx.user.id) return '';
     return html`<form method="post" action="/u/${encodeURIComponent(person.username)}/follow" class="follow-form">
         <input type="hidden" name="enabled" value="${person.followed ? '0' : '1'}">
         <input type="hidden" name="return" value="${returnTo}">

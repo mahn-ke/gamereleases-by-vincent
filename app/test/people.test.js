@@ -73,7 +73,12 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     ctx.store.setReminder(ctx.alice.id, 1, true);
     const alice = ctx.session(ctx.alice);
 
-    assert.equal((await ctx.request('/u/bob')).status, 401);
+    // Public profile: games and a Follow button that starts with the login; no private parts
+    const anonymous = await (await ctx.request('/u/bob')).text();
+    assert.match(anonymous, /<h1>Bob Example<\/h1>/);
+    assert.match(anonymous, /Warhammer Survivors/);
+    assert.match(anonymous, /<a class="button follow-form" href="\/login\?return=%2Fu%2Fbob">Follow<\/a>/);
+    assert.doesNotMatch(anonymous, /bob@example\.test|calendar\.google\.com|followers-dialog|data-popscore/);
     assert.equal((await ctx.request('/people')).status, 401);
 
     const bobPage = await (await ctx.request('/u/bob', { cookie: alice })).text();

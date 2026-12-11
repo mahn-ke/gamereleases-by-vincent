@@ -77,7 +77,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         req.sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE] || null;
         req.user = store.getSessionUser(req.sessionId);
         req.isAdmin = Boolean(req.user && req.user.admin_until > Date.now() / 1000);
-        if (req.user || req.path === '/reminders' || req.path === '/people' || req.path.startsWith('/u/')) res.set('Cache-Control', 'private, no-store');
+        if (req.user || req.path === '/reminders' || req.path === '/people') res.set('Cache-Control', 'private, no-store');
         next();
     });
 
@@ -287,18 +287,19 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         res.send(peoplePage(ctx, store.users(req.user.id)));
     });
 
+    // Profiles are public; following and your own settings need a login
     app.get('/u/:username', (req, res) => {
-        if (!requireUser(req, res, 'logInForProfiles')) return;
-        const profile = store.profile(req.params.username, req.user.id);
+        const viewerId = req.user?.id ?? null;
+        const profile = store.profile(req.params.username, viewerId);
         if (!profile) return message(req, res, 404, 'notFound', 'noSuchUser', { view: 'people' });
-        const own = profile.id === req.user.id;
+        const own = viewerId === profile.id;
         const ctx = context(req, { view: own ? 'profile' : 'people', title: profile.name || profile.username, showFilters: false, from: null });
         ctx.topTitle = ctx.t(own ? 'myProfile' : 'people');
         const icsUrl = own ? icsUrlFor(req.user) : null;
-        const games = store.profileGames(profile.id, req.user.id, ctx.today);
+        const games = store.profileGames(profile.id, viewerId, ctx.today);
         const following = store.following(profile.id);
         // Own profile: games shared with each person you follow; someone else's: games you both follow
-        const shared = (own ? following : [req.user]).map(person => {
+        const shared = (own ? following : req.user ? [req.user] : []).map(person => {
             const theirs = new Set(store.userReminders(person.id, ctx.today).map(game => game.id));
             return { person, games: games.filter(game => theirs.has(game.id)) };
         });
