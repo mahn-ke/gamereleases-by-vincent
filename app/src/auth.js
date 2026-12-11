@@ -120,7 +120,8 @@ export class Auth {
             sub: claims.sub,
             username: usernameFromClaims(claims),
             email: claims.email,
-            name: claims.name || claims.preferred_username,
+            // Only usernames are shown anywhere, so full names are not kept
+            name: null,
             // Keycloak's "locale" mapper (profile scope) sends the language picked in the account console
             locale: normalizeLocale(claims.locale),
         });

@@ -75,16 +75,16 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
 
     // Public profile: games and a Follow button that starts with the login; no private parts
     const anonymous = await (await ctx.request('/u/bob')).text();
-    assert.match(anonymous, /<h1>Bob Example<\/h1>/);
+    assert.match(anonymous, /<h1>bob<\/h1>/);
     assert.match(anonymous, /Warhammer Survivors/);
     assert.match(anonymous, /<a class="button follow-form" href="\/login\?return=%2Fu%2Fbob">Follow<\/a>/);
     assert.doesNotMatch(anonymous, /bob@example\.test|calendar\.google\.com|followers-dialog|data-popscore/);
     assert.equal((await ctx.request('/people')).status, 401);
 
     const bobPage = await (await ctx.request('/u/bob', { cookie: alice })).text();
-    assert.match(bobPage, /<h1>Bob Example<\/h1>/);
-    assert.match(bobPage, /class="avatar hue-\d large"[^>]*>BE</);
-    assert.match(bobPage, /<h2>Followed by Bob Example<small class="count">1 game/);
+    assert.match(bobPage, /<h1>bob<\/h1>/);
+    assert.match(bobPage, /class="avatar hue-\d large"[^>]*>B</);
+    assert.match(bobPage, /<h2>Followed by bob<small class="count">1 game/);
     assert.doesNotMatch(bobPage, /Followed by you and/, 'nothing shared yet');
     assert.match(bobPage, /Warhammer Survivors/);
     assert.doesNotMatch(bobPage, /Ova Magica/, "only bob's games");
@@ -98,9 +98,10 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Following<\/button>/);
     // Cards show people alice follows who track the same game, next to her own bell
     const hot = await (await ctx.request('/u/bob', { cookie: alice })).text();
-    assert.match(hot, /<span class="friends" title="Also tracked by Bob Example"[^>]*>\s*<a href="\/u\/bob"[^>]*><span class="avatar hue-\d small"[^>]*>BE<\/span><\/a>/);
+    assert.match(hot, /<span class="friends" title="Also tracked by bob"[^>]*>\s*<a href="\/u\/bob"[^>]*><span class="avatar hue-\d small"[^>]*>B<\/span><\/a>/);
     const people = await (await ctx.request('/people', { cookie: alice })).text();
-    assert.match(people, /Bob Example/);
+    assert.match(people, /<strong>bob<\/strong>/);
+    assert.doesNotMatch(people, /Example/, 'no full names anywhere');
     assert.match(people, /class="you">You/);
 
     assert.equal((await ctx.request('/u/alice/follow', { cookie: alice, method: 'POST', form: 'enabled=1' })).status, 400);
@@ -110,15 +111,15 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     assert.match(own, /Tracked by friends<\/h2>\s*<p class="empty">No games in common with anyone you follow yet\./);
     ctx.store.setReminder(ctx.alice.id, 2, true);
     own = await (await ctx.request('/u/alice', { cookie: alice })).text();
-    assert.match(own, /Tracked by friends<\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*Bob Example.*Warhammer Survivors.*<h2>Tracked games<small class="count">2 games/s);
+    assert.match(own, /Tracked by friends<\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*bob.*Warhammer Survivors.*<h2>Tracked games<small class="count">2 games/s);
     assert.match(own, />Subscribe using Google Calendar</);
     assert.match(own, />Copy calendar URL</);
     assert.doesNotMatch(own, /Other calendar app|webcal:\/\/gamereleases/);
-    assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Followed by you and Bob Example<\/h2>.*Warhammer Survivors/s);
+    assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Followed by you and bob<\/h2>.*Warhammer Survivors/s);
     const token = ctx.store.getUserByUsername('alice').ics_token;
     assert.match(own, new RegExp(`calendar\\.google\\.com/calendar/r\\?cid=webcal%3A%2F%2Fgamereleases\\.example\\.test%2Falice%2F${token}\\.ics`));
     assert.match(own, new RegExp(`data-copy-value="https://gamereleases\\.example\\.test/alice/${token}\\.ics"`));
-    assert.match(own, /You follow<\/h2>.*Bob Example/s);
+    assert.match(own, /You follow<\/h2>.*<span>bob<\/span>/s);
     // Bob follows nobody: no "Tracked by friends" section; alice's list is "Follows" from his side
     const bobOwn = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.bob) })).text();
     assert.doesNotMatch(bobOwn, /Tracked by friends/);
@@ -259,10 +260,10 @@ test('followers are listed in a modal on your own profile and for admins only', 
     ctx.store.setFollow(ctx.alice.id, ctx.bob.id, true);
     const bobOwn = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.bob) })).text();
     assert.match(bobOwn, /<button type="button" class="linkish follower-link" data-open-dialog="followers-dialog">1 follower<\/button>/);
-    assert.match(bobOwn, /<dialog id="followers-dialog".*data-close-dialog.*Followers of Bob Example.*href="\/u\/alice".*Alice Example/s);
+    assert.match(bobOwn, /<dialog id="followers-dialog".*data-close-dialog.*Followers of bob.*href="\/u\/alice".*<span>alice<\/span>/s);
 
     const asAlice = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.alice) })).text();
-    assert.match(asAlice, /@bob · 1 follower ·/);
+    assert.match(asAlice, /<p class="muted">1 follower ·/);
     assert.doesNotMatch(asAlice, /followers-dialog/);
 
     const asAdmin = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.alice, Math.floor(Date.now() / 1000) + 3600) })).text();

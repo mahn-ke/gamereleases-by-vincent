@@ -293,7 +293,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         const profile = store.profile(req.params.username, viewerId);
         if (!profile) return message(req, res, 404, 'notFound', 'noSuchUser', { view: 'people' });
         const own = viewerId === profile.id;
-        const ctx = context(req, { view: own ? 'profile' : 'people', title: profile.name || profile.username, showFilters: false, from: null });
+        const ctx = context(req, { view: own ? 'profile' : 'people', title: profile.username, showFilters: false, from: null });
         ctx.topTitle = ctx.t(own ? 'myProfile' : 'people');
         const icsUrl = own ? icsUrlFor(req.user) : null;
         const games = store.profileGames(profile.id, viewerId, ctx.today);

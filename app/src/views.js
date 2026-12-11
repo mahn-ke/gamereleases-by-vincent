@@ -83,10 +83,10 @@ const FRIEND_AVATARS = 4;
 function friendAvatars(game, ctx) {
     const friends = ctx.friendsByGame?.get(game.id) ?? [];
     if (!friends.length) return '';
-    const names = friends.map(friend => friend.name || friend.username).join(', ');
+    const names = friends.map(friend => friend.username).join(', ');
     const extra = friends.length - FRIEND_AVATARS;
     return html`<span class="friends" title="${ctx.t('alsoFollowing', names)}" aria-label="${ctx.t('alsoFollowing', names)}">
-        ${friends.slice(0, FRIEND_AVATARS).map(friend => html`<a href="/u/${encodeURIComponent(friend.username)}" title="${friend.name || friend.username}">${avatar(friend, 'small')}</a>`)}
+        ${friends.slice(0, FRIEND_AVATARS).map(friend => html`<a href="/u/${encodeURIComponent(friend.username)}" title="${friend.username}">${avatar(friend, 'small')}</a>`)}
         ${extra > 0 ? html`<span class="avatar small more-friends">+${extra}</span>` : ''}
     </span>`;
 }
@@ -160,7 +160,7 @@ function sidebar(ctx) {
         <div class="account">
             <div class="group-title small">${t('account')}</div>
             ${ctx.user ? html`
-                <a class="nav${ctx.view === 'profile' ? ' active' : ''}" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user, 'small')}<span>${ctx.user.name || ctx.user.username}</span></a>
+                <a class="nav${ctx.view === 'profile' ? ' active' : ''}" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user, 'small')}<span>${ctx.user.username}</span></a>
                 <form method="post" action="/logout"><button class="nav linkish" type="submit">${icon.user}<span>${t('logOut')}</span></button></form>`
             : html`<a class="nav" href="/login${query({ return: ctx.path })}">${icon.user}<span>${t('logIn')}</span></a>`}
         </div>
@@ -308,7 +308,7 @@ export function avatarHue(username) {
 }
 
 function initials(user) {
-    const words = String(user.name || user.username).trim().split(/[\s._-]+/).filter(Boolean);
+    const words = String(user.username).trim().split(/[\s._-]+/).filter(Boolean);
     return ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
 }
 
@@ -333,7 +333,7 @@ export function peoplePage(ctx, people) {
     const content = html`<section class="people">
         ${people.map(person => html`<div class="person">
             <a class="person-link" href="/u/${encodeURIComponent(person.username)}">${avatar(person)}
-                <span><strong>${person.name || person.username}</strong><small>@${person.username} · ${t('gameCount', person.reminder_count)} · ${t('followerCount', person.follower_count)}</small></span></a>
+                <span><strong>${person.username}</strong><small>${t('gameCount', person.reminder_count)} · ${t('followerCount', person.follower_count)}</small></span></a>
             ${person.id === ctx.user.id ? html`<span class="you">${t('you')}</span>` : followButton(person, ctx, '/people')}
         </div>`)}
     </section>`;
@@ -355,8 +355,8 @@ function releasedGames(games) {
 export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl, mailUser = null, accountUrl = null, adminUrl = null, popscore = null, calendarRegenerated = false, followers = null }) {
     const { t } = ctx;
     const path = `/u/${encodeURIComponent(profile.username)}`;
-    const name = profile.name || profile.username;
-    const personLink = person => html`<a class="person-heading" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`;
+    const name = profile.username;
+    const personLink = person => html`<a class="person-heading" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.username}</span></a>`;
     // Shared games only count while they are still to come
     const withShared = shared.map(entry => ({ ...entry, games: upcomingGames(entry.games) })).filter(entry => entry.games.length);
     const upcoming = upcomingGames(games);
@@ -378,7 +378,7 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
             ${avatar(profile, 'large')}
             <div class="profile-title">
                 <h1>${name}</h1>
-                <p class="muted">@${profile.username} · ${followers && followers.length
+                <p class="muted">${followers && followers.length
                     ? html`<button type="button" class="linkish follower-link" data-open-dialog="followers-dialog">${t('followerCount', profile.follower_count)}</button>`
                     : t('followerCount', profile.follower_count)} · ${t('followingCount', profile.following_count)}</p>
             </div>
@@ -387,7 +387,7 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
         ${followers && followers.length ? html`<dialog id="followers-dialog" class="modal" aria-labelledby="followers-title">
             <button type="button" class="modal-close" data-close-dialog aria-label="${t('close')}">×</button>
             <h2 id="followers-title">${t('followersOf', name)}</h2>
-            <div class="follower-list">${followers.map(person => html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`)}</div>
+            <div class="follower-list">${followers.map(person => html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.username}</span></a>`)}</div>
         </dialog>` : ''}
         ${own ? html`<section class="calendar-links" aria-label="${t('calendarSubscription')}">
             <a class="button" href="${googleCalendarUrl}" target="_blank" rel="noopener noreferrer">${icon.calendar}<span>${t('subscribeGoogle')}</span></a>
@@ -408,7 +408,7 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
         ${own && popscore ? popscorePanel(popscore) : ''}
         ${mailUser ? mailPanel(ctx, mailUser, { action: `${path}/notifications`, apiUrl: `/api/users/${encodeURIComponent(profile.username)}/notifications`, returnTo: path, accountUrl, adminView: !own, adminUrl }) : ''}
         ${following.length ? html`<section class="following"><h2>${t(own ? 'followsOwn' : 'followsOther')}</h2><div class="chips">${following.map(person =>
-            html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`)}</div></section>` : ''}
+            html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.username}</span></a>`)}</div></section>` : ''}
         ${sharedSection}
         <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}<small class="count">${t('gameCount', upcoming.length)}</small></h2>
             ${upcoming.length ? grid(upcoming, ctx, { showDay: true }) : html`<p class="empty">${!games.length && own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t(released.length ? 'noUpcomingGames' : 'noGamesOther')}</p>`}
