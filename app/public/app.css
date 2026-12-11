@@ -234,9 +234,9 @@ button.following:hover { background: #4c1d3d; }
 .profile-section > h2 .count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 14px; }
 .person-heading { display: inline-flex; align-items: center; gap: 8px; }
 .person-heading:hover span { text-decoration: underline; }
-.day h3 { display: flex; align-items: baseline; gap: 10px; font-size: 18px; margin: 0 0 14px; }
-.day h3 small { color: var(--muted); font-weight: 400; font-size: 14px; }
-.day h3 .count { margin-left: auto; }
+.day > h3 { display: flex; align-items: baseline; gap: 10px; font-size: 18px; margin: 0 0 14px; }
+.day > h3 small { color: var(--muted); font-weight: 400; font-size: 14px; }
+.day > h3 .count { margin-left: auto; }
 
 
 /* Mail settings: toggle and change button on one line */
