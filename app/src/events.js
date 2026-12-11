@@ -1,19 +1,21 @@
 import { EVENT_ORDERS } from './event-orders.js';
 
-// Only the big showcases are shown: Summer Game Fest, The Game Awards, Nintendo Directs (and other
-// "Direct"s), Xbox and PlayStation showcases (incl. State of Play), PC Gaming Show and gamescom ONL
+// Only the big showcases are shown: Summer Game Fest, The Game Awards, Nintendo's own Directs,
+// Xbox and PlayStation showcases (incl. State of Play), PC Gaming Show and gamescom ONL.
+// "Direct" alone is not enough: indie showcases borrow the name ("Monster Taming Direct").
+const NINTENDO = /\bnintendo\b|\bpikmin\b|\bzelda\b|\bmario\b|\bpok[eé]mon\b|\bmetroid\b|\bkirby\b|\bsplatoon\b|\banimal crossing\b|\bfire emblem\b|\bxenoblade\b|\bsmash bros\b|\bdonkey kong\b/i;
 const SHOWCASES = [
-    /summer game fest/i,
-    /\bgame awards\b/i,
-    /\bdirect\b/i,
+    /\bsummer game fest\b/i,
+    /^the game awards\b/i,
+    name => /\bdirect\b/i.test(name) && NINTENDO.test(name),
     /\bxbox\b/i,
     /\bplaystation\b|\bstate of play\b/i,
     /\bpc gaming show\b/i,
-    /\bgamescom\b.*\bopening night live\b|\bopening night live\b/i,
+    /\bopening night live\b/i,
 ];
 
 export function isShowcase(name) {
-    return SHOWCASES.some(pattern => pattern.test(String(name)));
+    return SHOWCASES.some(rule => typeof rule === 'function' ? rule(String(name)) : rule.test(String(name)));
 }
 
 const ROMAN = new Map([['ii', '2'], ['iii', '3'], ['iv', '4'], ['vi', '6'], ['vii', '7'], ['viii', '8'], ['ix', '9']]);
