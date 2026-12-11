@@ -1,4 +1,5 @@
 import * as oidc from 'openid-client';
+import { normalizeLocale } from './i18n.js';
 
 export function safeReturnPath(value) {
     return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : '/';
@@ -112,7 +113,10 @@ export class Auth {
             username: usernameFromClaims(claims),
             email: claims.email,
             name: claims.name || claims.preferred_username,
+            // Keycloak's "locale" mapper (profile scope) sends the language picked in the account console
+            locale: normalizeLocale(claims.locale),
         });
+        if (this.config.defaultFollows?.length) this.store.applyDefaultFollows(this.config.defaultFollows);
         return { user, idToken: tokens.id_token, adminUntil, returnTo: pending.return_to || '/' };
     }
 }

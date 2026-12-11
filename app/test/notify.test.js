@@ -94,3 +94,83 @@ test('users who switched release mails off are skipped', async () => {
     assert.deepEqual(await notifier.run(), { sent: 1, failed: 0 });
     assert.deepEqual(transport.sent.map(mail => mail.to), ['bob@example.test']);
 });
+
+const sampleGame = { id: 1, name: 'Starfall Saga', url: 'https://www.igdb.com/games/starfall-saga', platforms: ['PC', 'Switch'], coverImageId: 'co5' };
+const themedMail = games => composeMail({ recipient: { games }, day: '2026-11-14', baseUrl: 'https://gamereleases.example.test' });
+
+test('mail HTML is a themed card layout with cover, headline day and reminders button', () => {
+    const mail = themedMail([sampleGame]);
+    assert.match(mail.html, /<meta name="color-scheme" content="dark">/);
+    assert.match(mail.html, /<img src="cid:logo@gamereleases"[^>]*alt="gamereleases"/);
+    assert.match(mail.html, />Upcoming game<\/h1>/);
+    assert.match(mail.html, /<img src="https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_big\/co5\.jpg"[^>]*alt="Starfall Saga cover"/);
+    assert.match(mail.html, /<a href="https:\/\/www\.igdb\.com\/games\/starfall-saga"[^>]*>Starfall Saga<\/a>/);
+    assert.match(mail.html, /PC \/ Switch/);
+    assert.match(mail.html, /Releasing tomorrow, <strong[^>]*>Saturday, November 14, 2026<\/strong>/);
+    assert.doesNotMatch(mail.html, /Releases tomorrow ·/, 'the day is only in the headline');
+    assert.match(mail.html, /<a href="https:\/\/gamereleases\.example\.test\/reminders"[^>]*>Manage your reminders<\/a>/);
+    assert.match(mail.html, /<v:roundrect[^>]*href="https:\/\/gamereleases\.example\.test\/reminders"/);
+    assert.match(mail.html, /display:none[^>]*>Starfall Saga releases tomorrow, Saturday, November 14, 2026\./);
+    // Plain-text alternative stays
+    assert.match(mail.text, /Starfall Saga \(PC \/ Switch\)/);
+});
+
+test('mail embeds its icons as inline CID attachments', () => {
+    const mail = themedMail([sampleGame]);
+    const cids = mail.attachments.map(attachment => attachment.cid);
+    assert.deepEqual(cids, ['logo@gamereleases', 'platforms@gamereleases']);
+    for (const attachment of mail.attachments) {
+        assert.equal(attachment.contentType, 'image/png');
+        assert.equal(attachment.contentDisposition, 'inline');
+        assert.deepEqual([...attachment.content.subarray(1, 4)].map(c => String.fromCharCode(c)).join(''), 'PNG');
+        assert.match(mail.html, new RegExp(`src="cid:${attachment.cid}"`));
+    }
+});
+
+test('mail with several games uses a plural headline and a placeholder for missing covers', () => {
+    const mail = themedMail([sampleGame, { id: 2, name: 'Harbor Lights', url: null, platforms: [] }]);
+    assert.match(mail.html, />Upcoming games<\/h1>/);
+    assert.match(mail.html, /display:none[^>]*>2 games you&#39;re tracking release tomorrow/);
+    assert.match(mail.html, /src="cid:no-cover@gamereleases"/);
+    assert.match(mail.html, /No image/);
+    assert.match(mail.html, /Platforms TBA/);
+    assert.ok(mail.attachments.some(attachment => attachment.cid === 'no-cover@gamereleases'));
+    assert.equal((mail.html.match(/images\.igdb\.com/g) || []).length, 1);
+});
+
+test('mails carry an unsubscribe link and one-click headers', async () => {
+    const { store, alice } = seededStore();
+    store.setReminder(alice.id, 1, true);
+    const transport = fakeTransport();
+    const notifier = new Notifier({ store, transport, config: testConfig(), log: quiet, clock: midnightBeforeNov14 });
+    await notifier.run();
+    const [mail] = transport.sent;
+    const url = mail.list.unsubscribe;
+    assert.match(url, /^https:\/\/gamereleases\.example\.test\/unsubscribe\/alice\/[\w-]{43}$/);
+    assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+    assert.match(mail.html, /You get this email because you set a reminder on <a href="https:\/\/gamereleases\.example\.test"[^>]*>gamereleases\.example\.test<\/a>\./);
+    assert.ok(mail.html.includes(`<a href="${url}"`) && /Unsubscribe<\/a>/.test(mail.html));
+    assert.match(mail.text, new RegExp(`Unsubscribe: ${url}$`));
+});
+
+test('mails follow the recipient language, falling back to the configured default', async () => {
+    const { store, alice, bob } = seededStore();
+    store.upsertUser({ sub: 'sub-alice', username: 'alice', email: 'alice@example.test', locale: 'en' });
+    store.setReminder(alice.id, 1, true);
+    store.setReminder(bob.id, 2, true);
+    const transport = fakeTransport();
+    const notifier = new Notifier({ store, transport, config: { ...testConfig(), defaultUserLocale: 'de' }, log: quiet, clock: midnightBeforeNov14 });
+    await notifier.run();
+    const toAlice = transport.sent.find(mail => mail.to === 'alice@example.test');
+    const toBob = transport.sent.find(mail => mail.to === 'bob@example.test');
+    assert.equal(toAlice.subject, 'Out tomorrow: Ova Magica');
+    assert.equal(toBob.subject, 'Erscheint morgen: Warhammer Survivors');
+    assert.match(toBob.html, /<html lang="de"/);
+    assert.match(toBob.html, />Bald erhältlich<\/h1>/);
+    assert.match(toBob.html, /Erscheint morgen, <strong[^>]*>Samstag, 14\. November 2026<\/strong>/);
+    assert.match(toBob.html, />Erinnerungen verwalten</);
+    assert.match(toBob.html, /Du bekommst diese Mail, weil du auf <a[^>]*>gamereleases\.example\.test<\/a> eine Erinnerung gesetzt hast\./);
+    assert.match(toBob.html, />Abbestellen<\/a>/);
+    assert.match(toBob.text, /^Erscheint morgen, Samstag, 14\. November 2026:/);
+    assert.match(toBob.text, /Abbestellen: https:\/\/gamereleases\.example\.test\/unsubscribe\/bob\//);
+});

@@ -3,11 +3,46 @@
 A game release calendar at [gamereleases.by.vincent.mahn.ke](https://gamereleases.by.vincent.mahn.ke), laid out like releases.com:
 covers, platforms, trailers and a reminder bell per game.
 
-- **Browse** upcoming releases by day (`/`), the most anticipated ones (`/hot`), or search all of IGDB (`/search`). Filter by platform.
-- **Remind**: log in with the SSO account (sso.by.vincent.mahn.ke) and click a game's bell. The number next to it counts everyone on this server who tracks it.
-- **Email**: at 00:00 Europe/Berlin on the day before a tracked game releases, one mail per user goes to the address on their SSO account. Each game and day is mailed once; runs missed during downtime are caught up the same day. Users can switch these mails off on `/reminders`.
+- **Browse** upcoming releases by day (`/`), the most anticipated ones (`/hot`), showcase events like The Game Awards (`/events`), or search all of IGDB (`/search`). Filter by platform.
+- **Remind**: log in with the SSO account (sso.by.vincent.mahn.ke) and click a game's bell. Pages that need an account (`/reminders`, `/people`, profiles) redirect straight to the SSO login and return afterwards. Next to it, the avatars of people you follow who also track the game. Platform shortcuts sit in the sidebar's collapsible **Platforms** item, which remembers whether it was open.
+- **Email**: at 00:00 Europe/Berlin on the day before a tracked game releases, one mail per user goes to the address on their SSO account. Each game and day is mailed once; runs missed during downtime are caught up the same day. Users can switch these mails off on `/reminders`, or with the mail's **Unsubscribe** link: it opens a page with an Unsubscribe button that needs no login. Its token is an HMAC of the recipient's address with a per-installation salt (generated once and kept in the database), so it is deterministic and never expires; it stops working once the account's address changes. Mails also carry `List-Unsubscribe` and one-click `List-Unsubscribe-Post` headers (RFC 8058).
 - **Changing the email**: the address belongs to the SSO account, so `/reminders` links to the Keycloak account console. Keycloak doesn't notify apps about profile changes, so the app pulls them: on every login, and silently via `/auth/refresh` (an OIDC request with `prompt=none` that returns immediately while the SSO session is active). The account console's "Back to …" link and the "Refresh from SSO" button both go through it.
 - **Calendar feed**: `/reminders` shows a personal `https://gamereleases.by.vincent.mahn.ke/<username>/<secret>.ics` subscription. It needs no login, tells clients to refresh every 6 hours, and can be regenerated at any time, which immediately disables the old address.
+
+## Events
+
+`/events` lists the big showcases among IGDB [events](https://api-docs.igdb.com/#event) from the last 400 days and upcoming ones, newest first: Summer Game Fest, The Game Awards, Nintendo Directs (and other "Direct"s), Xbox and PlayStation events (including State of Play), PC Gaming Show and gamescom Opening Night Live (`isShowcase` in `app/src/events.js`). Other events are not synced. An event page shows its date and time in Europe/Berlin ("Fri, Dec 11 2026: 1:30 – 5:30") and its games in airing order, like Hot, with the trailer shown at the event behind the play button.
+
+IGDB's game list per event is unordered. The order comes from, in priority:
+1. a hand-curated airing order in `app/src/event-orders.js`, matched by game name (case, punctuation and roman numerals are ignored; aliases cover renames). The Game Awards 2026 is curated from Worthplaying's roundup, cross-checked against the presenters' order of appearance on Wikipedia;
+2. the order IGDB editors attached the event's trailers (game video IDs ascend as they are added, which during a live show follows the broadcast);
+3. the remaining games as IGDB lists them.
+
+Events sync every 6 hours. While an event is live (between IGDB's start and end time), it is refreshed every minute: one request for the event, plus one each for its trailers and newly added games, far below IGDB's 4 requests per second. Events without a start or end time are not polled live. Open event pages reload every minute while live.
+
+## People
+
+Every user has a profile at `/u/<username>` with their avatar (initials), name, followers and the people they follow. Your own profile shows **Followed by friends**, one subsection per person you follow with the games you both track, then **Followed by you**, all your reminders. Someone else's profile shows the games you both follow, then all of theirs. On your own profile, **Subscribe using Google Calendar** subscribes Google Calendar to your calendar feed and **Copy calendar URL** copies the feed address for other calendar apps. `/people` lists everyone with Follow buttons. Profiles and the people list are only visible to signed-in users, since they show what someone tracks.
+
+`DEFAULT_FOLLOWS` (`follower:followee`, comma-separated) makes one user follow another by default; the deployed instance sets `daniel:vimaster`. A pair is applied at startup and after every login as soon as both users exist, so it works whether either has signed in before or not. It is applied once, so unfollowing sticks.
+
+## Languages
+
+The site and mails come in English (US) and German. Signed-in users get the language chosen in their SSO account (Keycloak's account console → language; the `locale` claim of the `profile` scope), read on every login and SSO refresh. Users who never chose one get `DEFAULT_USER_LOCALE` (`de` on the deployed instance, `en` otherwise); signed-out visitors always get English. Mails use the recipient's language. Texts live in `app/src/i18n.js`.
+
+## Release mails
+
+Mails have a plain-text part and an HTML part in the site's dark theme: an "Upcoming game(s)" headline with the app icon, a card per game with cover, title and platforms (the release day, Europe/Berlin, is in the headline), a "Manage your reminders" button, and a footer with the Unsubscribe link. Icons are inline (CID) PNG attachments, so they show without loading remote content; covers load from IGDB, so clients blocking remote images show the alt text. The HTML is table-based with inline styles, with fallbacks for Outlook desktop (ghost table, VML button).
+
+To check the layout:
+
+```sh
+cd app
+node scripts/mail-preview.js /tmp/mail-preview                     # writes sample .html, .no-style.html and .txt files
+node scripts/mail-preview.js /tmp/mail-preview --smtp 127.0.0.1:1125  # also sends them, e.g. to the local Mailpit below
+```
+
+Open the `.html` files in Firefox (Thunderbird's engine) and Chrome; `.no-style.html` shows what clients that drop `<style>` blocks display. Mailpit's "HTML Check" tab reports client support (caniemail data) for Outlook, Gmail, Thunderbird and others. Outlook desktop's Word engine and Gmail cannot be rendered in Docker; use that check or a paid preview service (Litmus, Email on Acid) for them.
 
 ## Platform filters
 
@@ -17,7 +52,7 @@ By default, every platform is enabled except **iOS, Android, Mac, Linux, browser
 
 ## Popularity and refresh administration
 
-Within each Calendar day/date-precision group and across Hot, games sort descending by **50% IGDB Want to Play + 50% IGDB Visits**, from [IGDB PopScore](https://api-docs.igdb.com/#popscore). Dates remain chronological, including month/quarter/year estimates. Ties use local reminders, hype, and deterministic date/name/ID ordering. Bell numbers still count only this application's local reminders, not IGDB users or all SSO accounts.
+Within each Calendar day/date-precision group and across Hot, games sort descending by **50% IGDB Want to Play + 50% IGDB Visits**, from [IGDB PopScore](https://api-docs.igdb.com/#popscore). Dates remain chronological, including month/quarter/year estimates. Ties use local reminders, hype, and deterministic date/name/ID ordering.
 
 Missing metrics contribute zero. A successful zero-valued snapshot is cached, not repeatedly fetched. Missing snapshots are filled asynchronously at startup and after games are cached by sync/search. Full refreshes run daily at **07:00 Europe/Berlin**, including daylight-saving changes. One missed latest scheduled run is caught up at startup. Manual runs never move the next scheduled time.
 
@@ -31,7 +66,7 @@ Release dates, covers and trailers come from [IGDB](https://api-docs.igdb.com). 
 
 releases.com is no longer used: it has no API and blocks automated clients with a Cloudflare challenge.
 
-State (users, sessions, platform preferences, reminders, cached games and popularity, refresh progress) lives in SQLite at `DATA_DIR` (`/app/data`, the `data` volume, which is backed up). The app uses one process per SQLite data directory; background refresh coordination is process-local.
+State (users, sessions, follows, platform preferences, reminders, cached games, events and popularity, refresh progress) lives in SQLite at `DATA_DIR` (`/app/data`, the `data` volume, which is backed up). The app uses one process per SQLite data directory; background refresh coordination is process-local.
 
 ## Configuration
 
@@ -41,6 +76,8 @@ State (users, sessions, platform preferences, reminders, cached games and popula
 | `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET` | Repository secrets from a [Twitch developer application](https://dev.twitch.tv/console/apps) (client credentials, used for IGDB) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls`, `force_tls` or `off`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Organization secrets |
 | `APP_BASE_URL` | Public origin; used for the SSO redirect and feed URLs |
+| `DEFAULT_FOLLOWS` | Optional default follows, e.g. `daniel:vimaster` (see People) |
+| `DEFAULT_USER_LOCALE` | `en` or `de`, for signed-in users without an SSO language (see Languages) |
 
 Without IGDB credentials the app still serves cached data; without SMTP settings it skips mails. `/healthz` reports which integrations are configured.
 
@@ -52,5 +89,15 @@ npm ci
 npm test
 DATA_DIR=./data APP_BASE_URL=http://localhost:3000 npm start
 ```
+
+### Local instance with test users
+
+```sh
+dev/start.sh
+```
+
+This starts a mock SSO and [Mailpit](http://localhost:8125) in Docker and the app on http://localhost:3000. The SSO login page offers two test users, **alice** and **bob**, without passwords; `DEFAULT_FOLLOWS=alice:bob` and `DEFAULT_USER_LOCALE=de` are set; Alice has English set in her account, Bob none, so he sees German. Release mails go to Mailpit.
+
+Without IGDB credentials it serves offline fixtures from `dev/data/fixtures`: fake games, The Game Awards 2026 in curated order, a showcase that is live right now, and reminders for both users. For real IGDB data in `dev/data/igdb` instead, run `dev/start-with-vault.sh`: it logs the Bitwarden CLI in to Vaultwarden (secrets.by.vincent.mahn.ke) through the browser (SSO, falling back to email and password), asks for the master password to unlock, reads the Twitch client ID and secret from `Services/Webservice/GitHub Builds/mahn-ke/gamereleases-by-vincent` and starts the app with them as environment variables only. Exporting `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` yourself before `dev/start.sh` works too. `docker compose -f dev/docker-compose.yml down` stops the containers.
 
 The Docker build runs the test suite, so a failing test fails the deployment.

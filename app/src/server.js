@@ -4,13 +4,22 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { safeReturnPath } from './auth.js';
 import { buildCalendar } from './ics.js';
+import { unsubscribeToken } from './unsubscribe.js';
+import { translator } from './i18n.js';
+import { isShowcase } from './events.js';
 import { addDays, dayInZone, isDay } from './time.js';
-import { calendarPage, hotPage, messagePage, remindersPage, searchPage } from './views.js';
+import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, remindersPage, searchPage, unsubscribePage } from './views.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SESSION_COOKIE = 'gr_session';
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const CALENDAR_DAYS = 14;
+const EVENT_LOOKBACK_DAYS = 400;
+
+// Google Calendar subscribes to public feeds via ?cid=; it takes the webcal:// form of the URL
+export function googleCalendarUrl(icsUrl) {
+    return `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(icsUrl.replace(/^https?:/, 'webcal:'))}`;
+}
 
 function parseCookies(header = '') {
     const cookies = {};
@@ -37,7 +46,7 @@ function platformsFrom(queryValue) {
     return [...new Set(values)];
 }
 
-export function createApp({ config, store, igdb, auth, popscore = null, log = console }) {
+export function createApp({ config, store, igdb, auth, popscore = null, log = console, clock = () => new Date() }) {
     const app = express();
     const secureCookies = config.baseUrl.startsWith('https://');
     app.disable('x-powered-by');
@@ -67,25 +76,32 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         req.sessionId = parseCookies(req.headers.cookie)[SESSION_COOKIE] || null;
         req.user = store.getSessionUser(req.sessionId);
         req.isAdmin = Boolean(req.user && req.user.admin_until > Date.now() / 1000);
-        if (req.user || req.path === '/reminders') res.set('Cache-Control', 'private, no-store');
+        if (req.user || req.path === '/reminders' || req.path === '/people' || req.path.startsWith('/u/')) res.set('Cache-Control', 'private, no-store');
         next();
     });
 
     // State-changing requests must come from our own pages
     app.use((req, res, next) => {
         if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+        // Unsubscribe links are authorized by their token, and mail clients' one-click POSTs (RFC 8058) send no Origin
+        if (req.path.startsWith('/unsubscribe/')) return next();
         if (req.get('origin') !== config.baseUrl) return res.status(403).type('text').send('Cross-origin request refused');
         next();
     });
 
+    // Signed-in users see their SSO language (or the configured default), everyone else English
+    const translatorFor = user => translator(user ? (user.locale || config.defaultUserLocale) : 'en');
+
     const context = (req, extra = {}) => {
-        const today = dayInZone(new Date(), config.timeZone);
+        const today = dayInZone(clock(), config.timeZone);
         const lastSync = store.getMeta('last_sync');
         const allPlatforms = store.allPlatforms();
         const filterOverride = Object.hasOwn(req.query, 'platform') || req.query.filtered === '1';
         const platforms = filterOverride ? platformsFrom(req.query.platform) : store.platformPreferences(req.user?.id, allPlatforms);
         return {
+            t: translatorFor(req.user),
             user: req.user,
+            friendsByGame: store.friendsByGame(req.user?.id ?? null),
             isAdmin: req.isAdmin,
             today,
             from: today,
@@ -95,19 +111,30 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             filterOverride,
             allPlatforms,
             showFilters: true,
-            syncNote: lastSync ? null : (igdb.configured ? 'The first sync with IGDB is still running' : 'IGDB is not configured yet'),
+            syncNote: lastSync ? null : translatorFor(req.user)(igdb.configured ? 'firstSyncRunning' : 'igdbNotConfigured'),
             ...extra,
         };
     };
 
-    const requireUser = (req, res) => {
+    // Pages go straight to the SSO login and come back afterwards
+    const requireUser = (req, res, messageKey = 'logInForReminders') => {
         if (req.user) return true;
-        res.status(401).send(messagePage(context(req, { view: 'reminders', showFilters: false }), 'Log in required', 'Log in with your SSO account to manage reminders.', 401));
+        if (auth.configured && req.method === 'GET') {
+            res.redirect(302, `/login?return=${encodeURIComponent(safeReturnPath(req.originalUrl))}`);
+            return false;
+        }
+        const ctx = context(req, { view: 'reminders', showFilters: false });
+        res.status(401).send(messagePage(ctx, ctx.t('logInRequired'), ctx.t(messageKey), 401));
         return false;
     };
+    const message = (req, res, status, titleKey, textKey, extra = {}) => {
+        const ctx = context(req, { view: null, showFilters: false, ...extra });
+        return res.status(status).send(messagePage(ctx, ctx.t(titleKey), ctx.t(textKey)));
+    };
+    const icsUrlFor = user => `${config.baseUrl}/${encodeURIComponent(user.username)}/${user.ics_token}.ics`;
 
     app.get('/healthz', (req, res) => {
-        res.json({ ok: true, lastSync: store.getMeta('last_sync'), igdb: igdb.configured, sso: auth.configured });
+        res.json({ ok: true, lastSync: store.getMeta('last_sync'), lastEventSync: store.getMeta('last_event_sync'), igdb: igdb.configured, sso: auth.configured });
     });
 
     app.post('/filters', (req, res) => {
@@ -136,14 +163,16 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     });
 
     app.get('/hot', (req, res) => {
-        const ctx = context(req, { view: 'hot', title: 'Hot' });
+        const ctx = context(req, { view: 'hot' });
+        ctx.title = ctx.t('hot');
         const releases = store.hotReleases(ctx.today, addDays(ctx.today, config.syncDaysAhead), { userId: req.user?.id ?? null, platforms: ctx.platforms });
         res.send(hotPage({ ...ctx, from: null }, releases));
     });
 
     app.get('/search', async (req, res) => {
         const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
-        const ctx = context(req, { view: 'search', title: 'Search', showFilters: false, from: null });
+        const ctx = context(req, { view: 'search', showFilters: false, from: null });
+        ctx.title = ctx.t('search');
         let ids = [];
         let error = null;
         if (q) {
@@ -158,7 +187,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
                 }
             } catch (err) {
                 log.error('Search failed:', err.message);
-                error = 'Searching IGDB failed; showing games already known to this server.';
+                error = ctx.t('searchFailed');
                 ids = store.searchLocal(q);
             }
         }
@@ -167,9 +196,10 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
 
     app.get('/reminders', (req, res) => {
         if (!requireUser(req, res)) return;
-        const ctx = context(req, { view: 'reminders', title: 'My reminders', showFilters: false, from: null });
+        const ctx = context(req, { view: 'reminders', showFilters: false, from: null });
+        ctx.title = ctx.t('myReminders');
         res.send(remindersPage(ctx, store.userReminders(req.user.id, ctx.today), {
-            icsUrl: `${config.baseUrl}/${encodeURIComponent(req.user.username)}/${req.user.ics_token}.ics`,
+            icsUrl: icsUrlFor(req.user),
             accountUrl: auth.configured ? auth.accountUrl('/reminders') : null,
             popscore: req.isAdmin ? popscore?.status() : null,
         }));
@@ -214,8 +244,91 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         res.json({ gameId, reminded: enabled, count });
     });
 
+    app.get('/events', (req, res) => {
+        const ctx = context(req, { view: 'events', showFilters: false, from: null });
+        ctx.title = ctx.t('events');
+        const since = Math.floor(clock().getTime() / 1000) - EVENT_LOOKBACK_DAYS * 86400;
+        res.send(eventsPage(ctx, store.listEvents(since).filter(event => isShowcase(event.name)), { nowUnix: Math.floor(clock().getTime() / 1000), configured: igdb.configured, synced: Boolean(store.getMeta('last_event_sync')) }));
+    });
+
+    app.get('/events/:slug', (req, res) => {
+        const event = store.getEvent(req.params.slug);
+        if (!event || !isShowcase(event.name)) return message(req, res, 404, 'eventNotFound', 'eventUnknown', { view: 'events' });
+        const ctx = context(req, { view: 'events', title: event.name, showFilters: false, from: null });
+        ctx.topTitle = ctx.t('events');
+        res.send(eventPage(ctx, event, store.eventGames(event.id, req.user?.id ?? null, ctx.today), { nowUnix: Math.floor(clock().getTime() / 1000) }));
+    });
+
+    // Profiles show what someone tracks, so they are only visible to signed-in users of this server
+    app.get('/people', (req, res) => {
+        if (!requireUser(req, res, 'logInForPeople')) return;
+        const ctx = context(req, { view: 'people', showFilters: false, from: null });
+        ctx.title = ctx.t('people');
+        res.send(peoplePage(ctx, store.users(req.user.id)));
+    });
+
+    app.get('/u/:username', (req, res) => {
+        if (!requireUser(req, res, 'logInForProfiles')) return;
+        const profile = store.profile(req.params.username, req.user.id);
+        if (!profile) return message(req, res, 404, 'notFound', 'noSuchUser', { view: 'people' });
+        const own = profile.id === req.user.id;
+        const ctx = context(req, { view: own ? 'profile' : 'people', title: profile.name || profile.username, showFilters: false, from: null });
+        ctx.topTitle = ctx.t(own ? 'myProfile' : 'people');
+        const icsUrl = own ? icsUrlFor(req.user) : null;
+        const games = store.profileGames(profile.id, req.user.id, ctx.today);
+        const following = store.following(profile.id);
+        // Own profile: games shared with each person you follow; someone else's: games you both follow
+        const shared = (own ? following : [req.user]).map(person => {
+            const theirs = new Set(store.userReminders(person.id, ctx.today).map(game => game.id));
+            return { person, games: games.filter(game => theirs.has(game.id)) };
+        });
+        res.send(profilePage(ctx, profile, games, {
+            own,
+            following,
+            shared,
+            icsUrl,
+            googleCalendarUrl: icsUrl ? googleCalendarUrl(icsUrl) : null,
+        }));
+    });
+
+    app.post('/u/:username/follow', (req, res) => {
+        if (!requireUser(req, res, 'logInToFollow')) return;
+        const target = store.getUserByUsername(req.params.username);
+        if (!target) return res.status(404).type('text').send('Unknown user');
+        if (target.id === req.user.id) return res.status(400).type('text').send('You cannot follow yourself');
+        store.setFollow(req.user.id, target.id, req.body?.enabled === '1');
+        res.redirect(303, safeReturnPath(req.body?.return || `/u/${encodeURIComponent(target.username)}`));
+    });
+
+    const unsubscribeUser = req => {
+        const user = store.getUserByUsername(req.params.username);
+        if (!user?.email || !sameToken(unsubscribeToken(store.unsubscribeSalt(), user.email), req.params.token)) return null;
+        return user;
+    };
+    const unsubscribeContext = (req, user) => ({ ...context(req, { view: null, showFilters: false, from: null }), t: translatorFor(user ?? req.user), title: translatorFor(user ?? req.user)('unsubscribe') });
+    const invalidLink = (req, res) => {
+        const ctx = unsubscribeContext(req);
+        res.status(404).send(messagePage(ctx, ctx.t('linkInvalid'), ctx.t('unsubscribeInvalid')));
+    };
+
+    // No login needed: the link from the mail carries a token that never expires
+    app.get('/unsubscribe/:username/:token', (req, res) => {
+        res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        const user = unsubscribeUser(req);
+        if (!user) return invalidLink(req, res);
+        res.send(unsubscribePage(unsubscribeContext(req, user), user, { action: req.originalUrl, done: false }));
+    });
+
+    app.post('/unsubscribe/:username/:token', (req, res) => {
+        res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+        const user = unsubscribeUser(req);
+        if (!user) return invalidLink(req, res);
+        store.setEmailNotifications(user.id, false);
+        res.send(unsubscribePage(unsubscribeContext(req, user), user, { done: true }));
+    });
+
     app.get('/login', async (req, res, next) => {
-        if (!auth.configured) return res.status(503).send(messagePage(context(req, { view: null, showFilters: false }), 'Login unavailable', 'SSO is not configured on this server.'));
+        if (!auth.configured) return message(req, res, 503, 'loginUnavailable', 'ssoNotConfigured');
         try {
             res.redirect(302, await auth.loginUrl(safeReturnPath(req.query.return)));
         } catch (error) {
@@ -245,7 +358,8 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             res.redirect(302, safeReturnPath(returnTo));
         } catch (error) {
             log.warn('Login failed:', error.message);
-            res.status(400).send(messagePage(context(req, { view: null, showFilters: false }), 'Login failed', error.message, 401));
+            const ctx = context(req, { view: null, showFilters: false });
+            res.status(400).send(messagePage(ctx, ctx.t('loginFailed'), error.message, 401));
         }
     });
 
@@ -264,7 +378,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     });
 
     app.use((req, res) => {
-        res.status(404).send(messagePage(context(req, { view: null, showFilters: false }), 'Not found', 'This page does not exist.'));
+        message(req, res, 404, 'notFound', 'noSuchPage');
     });
 
     // eslint-disable-next-line no-unused-vars
@@ -274,7 +388,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             return res.status(error.status).type('text').send(error.message);
         }
         log.error(error);
-        res.status(500).send(messagePage(context(req, { view: null, showFilters: false }), 'Something went wrong', 'Please try again in a moment.'));
+        message(req, res, 500, 'somethingWrong', 'tryAgain');
     });
 
     return app;

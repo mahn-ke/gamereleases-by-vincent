@@ -22,7 +22,7 @@ function client(widget, fetch) {
     };
     const document = {
         hidden: false,
-        querySelector() { return widget ? panel : null; },
+        querySelector(selector) { return widget && selector === '[data-popscore]' ? panel : null; },
         querySelectorAll() { return []; },
         addEventListener(event, callback) { listeners.set(`document:${event}`, callback); },
     };

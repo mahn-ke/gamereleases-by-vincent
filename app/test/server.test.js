@@ -13,7 +13,8 @@ async function startServer({ igdb = { configured: false }, auth = { configured: 
     const { store, alice, bob } = seededStore();
     store.setMeta('last_sync', new Date().toISOString());
     const popscore = withPopscore ? new PopScore({ store, igdb, log: quiet, batchSize: 2 }) : null;
-    const app = createApp({ config: testConfig(), store, igdb, auth, popscore, log: quiet });
+    // The fixtures' releases are in November 2026; pin "today" so the tests don't age
+    const app = createApp({ config: testConfig(), store, igdb, auth, popscore, log: quiet, clock: () => new Date('2026-11-10T12:00:00Z') });
     const server = app.listen(0);
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
@@ -68,7 +69,8 @@ test('reminders require a session and a same-origin request', async (t) => {
     await ctx.request('/api/reminders/1', { method: 'POST', cookie: ctx.session(ctx.bob), origin: ORIGIN, json: { enabled: true } });
 
     const page = await (await ctx.request('/?from=2026-11-14', { cookie })).text();
-    assert.match(page, /class="bell on" data-game="1"[^>]*>.*?<span>2<\/span>/s);
+    assert.match(page, /class="bell on" data-game="1"/);
+    assert.doesNotMatch(page, /class="friends"/, 'alice follows nobody');
 
     const reminders = await (await ctx.request('/reminders', { cookie })).text();
     assert.match(reminders, /Ova Magica/);
@@ -144,7 +146,10 @@ test('login redirects to the provider and the callback creates a session', async
 
     const logout = await ctx.request('/logout', { method: 'POST', cookie: cookie.split(';')[0], origin: ORIGIN });
     assert.equal(logout.status, 303);
-    assert.equal((await ctx.request('/reminders', { cookie: cookie.split(';')[0] })).status, 401);
+    // Signed out, pages go straight to the SSO login and return afterwards
+    const signedOut = await ctx.request('/reminders?x=1', { cookie: cookie.split(';')[0] });
+    assert.equal(signedOut.status, 302);
+    assert.equal(signedOut.headers.get('location'), '/login?return=%2Freminders%3Fx%3D1');
 });
 
 test('search uses IGDB and falls back to known games', async (t) => {

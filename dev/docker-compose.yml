@@ -1,0 +1,19 @@
+# Local development only: a passwordless mock SSO and a mail catcher. See dev/README.md.
+name: gamereleases-dev
+
+services:
+  sso:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    ports:
+      - "8180:8080"
+    environment:
+      # Pick a test user on a login page instead of typing a password
+      JSON_CONFIG: '{"interactiveLogin": true, "loginPagePath": "/login/login.html"}'
+    volumes:
+      - ./login.html:/login/login.html:ro
+
+  mail:
+    image: axllent/mailpit:latest
+    ports:
+      - "8125:8025"  # web UI
+      - "1125:1025"  # SMTP

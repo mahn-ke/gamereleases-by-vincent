@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Local test SSO</title>
+<style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #15102f; color: #f1edff; font: 15px/1.4 system-ui, sans-serif; }
+    main { background: #1d1642; border: 1px solid #2e2463; border-radius: 12px; padding: 28px 32px; width: 340px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p { color: #9c90d6; margin: 0 0 18px; }
+    form { margin: 0 0 10px; }
+    button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #7c3aed; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button.alt { background: #3a2c78; }
+</style>
+</head>
+<body>
+<main>
+    <h1>Local test SSO</h1>
+    <p>Pick a test user. No password; local development only. Alice has English set in her account, Bob has no language set and gets the default (German).</p>
+    <!-- The mock server reads `username` as the subject and adds the `claims` JSON to the tokens -->
+    <form method="post">
+        <input type="hidden" name="username" value="alice">
+        <input type="hidden" name="claims" value='{"preferred_username": "alice", "name": "Alice Example", "email": "alice@example.test", "locale": "en"}'>
+        <button type="submit">Sign in as Alice (alice)</button>
+    </form>
+    <form method="post">
+        <input type="hidden" name="username" value="bob">
+        <input type="hidden" name="claims" value='{"preferred_username": "bob", "name": "Bob Example", "email": "bob@example.test"}'>
+        <button type="submit" class="alt">Sign in as Bob (bob)</button>
+    </form>
+</main>
+</body>
+</html>

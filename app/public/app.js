@@ -15,12 +15,11 @@ document.addEventListener('click', async (event) => {
                 return;
             }
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const { reminded, count } = await response.json();
+            const { reminded } = await response.json();
             // The same game can appear more than once on a page
             for (const other of document.querySelectorAll(`button.bell[data-game="${bell.dataset.game}"]`)) {
                 other.classList.toggle('on', reminded);
                 other.setAttribute('aria-pressed', String(reminded));
-                other.querySelector('span').textContent = count;
             }
         } catch (error) {
             bell.animate([{ transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'none' }], 200);
@@ -31,14 +30,27 @@ document.addEventListener('click', async (event) => {
         return;
     }
 
+    const copyValue = event.target.closest('[data-copy-value]');
+    if (copyValue) {
+        const status = copyValue.parentElement.querySelector('.copied');
+        try {
+            await navigator.clipboard.writeText(copyValue.dataset.copyValue);
+            if (status) status.textContent = copyValue.dataset.copiedLabel || 'Copied';
+        } catch {
+            if (status) status.textContent = copyValue.dataset.failedLabel || 'Copying failed';
+        }
+        setTimeout(() => { if (status) status.textContent = ''; }, 2500);
+        return;
+    }
+
     const copy = event.target.closest('[data-copy]');
     if (copy) {
         const input = document.getElementById(copy.dataset.copy);
         input.select();
         try {
             await navigator.clipboard.writeText(input.value);
-            copy.textContent = 'Copied';
-            setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
+            copy.textContent = copy.dataset.copiedLabel || 'Copied';
+            setTimeout(() => { copy.textContent = copy.dataset.copyLabel || 'Copy'; }, 1500);
         } catch {
             document.execCommand('copy');
         }
@@ -128,4 +140,22 @@ if (popularity) {
         if (event.persisted) { disposed = false; update(); }
     });
     if (!document.hidden) update();
+}
+
+// Live events: reload once a minute while the tab is visible to pick up new reveals
+const live = document.querySelector('[data-live-refresh]');
+if (live) {
+    const seconds = Math.max(30, Number(live.dataset.liveRefresh) || 60);
+    setInterval(() => {
+        if (!document.hidden && !document.querySelector('.bell.busy')) location.reload();
+    }, seconds * 1000);
+}
+
+// Collapsible sidebar sections remember whether they were open
+for (const details of document.querySelectorAll('details[data-remember]')) {
+    const key = `open:${details.dataset.remember}`;
+    try { details.open = localStorage.getItem(key) === '1'; } catch { /* storage blocked */ }
+    details.addEventListener('toggle', () => {
+        try { localStorage.setItem(key, details.open ? '1' : '0'); } catch { /* storage blocked */ }
+    });
 }

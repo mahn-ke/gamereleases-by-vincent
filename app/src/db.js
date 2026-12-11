@@ -73,6 +73,43 @@ create table if not exists user_platform_preferences (
     enabled integer not null check(enabled in (0, 1)),
     primary key(user_id, platform)
 );
+create table if not exists follows (
+    follower_id integer not null references users(id) on delete cascade,
+    followee_id integer not null references users(id) on delete cascade,
+    created_at integer not null,
+    primary key (follower_id, followee_id),
+    check (follower_id != followee_id)
+);
+-- Configured default follows (DEFAULT_FOLLOWS) are applied once per pair, so an unfollow sticks
+create table if not exists default_follows_applied (
+    follower text not null,
+    followee text not null,
+    applied_at integer not null,
+    primary key (follower, followee)
+);
+-- Showcase events from IGDB (The Game Awards, Summer Game Fest, Directs, ...)
+create table if not exists events (
+    id integer primary key,
+    name text not null,
+    slug text not null,
+    description text,
+    logo_image_id text,
+    start_time integer,
+    end_time integer,
+    time_zone text,
+    live_stream_url text,
+    igdb_updated_at integer,
+    refreshed_at integer not null
+);
+create unique index if not exists events_slug on events(slug);
+-- Games shown at an event, in airing order, with the trailer shown there
+create table if not exists event_games (
+    event_id integer not null references events(id) on delete cascade,
+    game_id integer not null references games(id) on delete cascade,
+    position integer not null,
+    video_id text,
+    primary key (event_id, game_id)
+);
 create table if not exists game_popularity (
     game_id integer primary key references games(id) on delete cascade,
     visits real not null,
@@ -108,6 +145,8 @@ export function openDatabase(dataDir) {
     addColumn('users', 'email_synced_at', 'integer');
     addColumn('login_states', 'silent', 'integer not null default 0');
     addColumn('sessions', 'admin_until', 'integer not null default 0');
+    // en or de from the SSO account; null means the configured default
+    addColumn('users', 'locale', 'text');
     return new Store(db);
 }
 
@@ -147,12 +186,22 @@ export class Store {
         this.db.prepare('insert into meta (key, value) values (?, ?) on conflict(key) do update set value = excluded.value').run(key, String(value));
     }
 
+    // Salt for unsubscribe tokens, created once per installation (kept in the backed-up database)
+    unsubscribeSalt() {
+        let salt = this.getMeta('unsubscribe_salt');
+        if (!salt) {
+            this.db.prepare('insert or ignore into meta (key, value) values (?, ?)').run('unsubscribe_salt', newToken());
+            salt = this.getMeta('unsubscribe_salt');
+        }
+        return salt;
+    }
+
     // Users -----------------------------------------------------------------
 
-    upsertUser({ sub, username, email, name }) {
+    upsertUser({ sub, username, email, name, locale = null }) {
         const existing = this.db.prepare('select * from users where sub = ?').get(sub);
         if (existing) {
-            this.db.prepare('update users set email = ?, name = ?, email_synced_at = ? where id = ?').run(email ?? null, name ?? null, now(), existing.id);
+            this.db.prepare('update users set email = ?, name = ?, locale = ?, email_synced_at = ? where id = ?').run(email ?? null, name ?? null, locale, now(), existing.id);
             return this.db.prepare('select * from users where id = ?').get(existing.id);
         }
         // Usernames appear in calendar URLs, so they stay stable once assigned
@@ -160,8 +209,8 @@ export class Store {
         for (let i = 2; this.db.prepare('select 1 from users where username = ?').get(candidate); i++) {
             candidate = `${username}-${i}`;
         }
-        const result = this.db.prepare('insert into users (sub, username, email, name, ics_token, email_synced_at, created_at) values (?, ?, ?, ?, ?, ?, ?)')
-            .run(sub, candidate, email ?? null, name ?? null, newToken(), now(), now());
+        const result = this.db.prepare('insert into users (sub, username, email, name, locale, ics_token, email_synced_at, created_at) values (?, ?, ?, ?, ?, ?, ?, ?)')
+            .run(sub, candidate, email ?? null, name ?? null, locale, newToken(), now(), now());
         return this.db.prepare('select * from users where id = ?').get(result.lastInsertRowid);
     }
 
@@ -379,8 +428,8 @@ export class Store {
 
     // Reminders releasing on `day` that have not been emailed yet, grouped by user
     pendingNotifications(day) {
-        const rows = withPlatforms(this.db.prepare(`select u.id as user_id, u.email, u.name as user_name, u.username,
-                g.id as game_id, g.name, g.url, group_concat(r.platform, char(31)) as platforms
+        const rows = withPlatforms(this.db.prepare(`select u.id as user_id, u.email, u.name as user_name, u.username, u.locale,
+                g.id as game_id, g.name, g.url, g.cover_image_id, group_concat(r.platform, char(31)) as platforms
             from reminders m join users u on u.id = m.user_id join releases r on r.game_id = m.game_id and r.day = ? and r.precision = 'day'
             join games g on g.id = m.game_id
             where u.email is not null and u.email != '' and u.email_notifications = 1
@@ -388,8 +437,8 @@ export class Store {
             group by u.id, g.id order by u.id, g.name`).all(day, day));
         const byUser = new Map();
         for (const row of rows) {
-            if (!byUser.has(row.user_id)) byUser.set(row.user_id, { userId: row.user_id, email: row.email, name: row.user_name, username: row.username, games: [] });
-            byUser.get(row.user_id).games.push({ id: row.game_id, name: row.name, url: row.url, platforms: row.platforms });
+            if (!byUser.has(row.user_id)) byUser.set(row.user_id, { userId: row.user_id, email: row.email, name: row.user_name, username: row.username, locale: row.locale, games: [] });
+            byUser.get(row.user_id).games.push({ id: row.game_id, name: row.name, url: row.url, coverImageId: row.cover_image_id ?? null, platforms: row.platforms });
         }
         return [...byUser.values()];
     }
@@ -399,5 +448,129 @@ export class Store {
         transaction(this.db, () => {
             for (const gameId of gameIds) insert.run(userId, gameId, day, now());
         });
+    }
+
+    // People and follows ----------------------------------------------------
+
+    users(viewerId = null) {
+        return this.db.prepare(`select u.id, u.username, u.name,
+                (select count(*) from reminders m where m.user_id = u.id) as reminder_count,
+                (select count(*) from follows f where f.followee_id = u.id) as follower_count,
+                exists(select 1 from follows f where f.follower_id = ? and f.followee_id = u.id) as followed
+            from users u order by followed desc, lower(coalesce(u.name, u.username)), u.id`).all(viewerId);
+    }
+
+    profile(username, viewerId = null) {
+        return this.db.prepare(`select u.id, u.username, u.name,
+                (select count(*) from follows f where f.followee_id = u.id) as follower_count,
+                (select count(*) from follows f where f.follower_id = u.id) as following_count,
+                exists(select 1 from follows f where f.follower_id = ? and f.followee_id = u.id) as followed
+            from users u where u.username = ?`).get(viewerId, username) ?? null;
+    }
+
+    following(userId) {
+        return this.db.prepare(`select u.id, u.username, u.name from follows f join users u on u.id = f.followee_id
+            where f.follower_id = ? order by lower(coalesce(u.name, u.username))`).all(userId);
+    }
+
+    setFollow(followerId, followeeId, enabled) {
+        if (followerId === followeeId) return false;
+        if (enabled) this.db.prepare('insert or ignore into follows (follower_id, followee_id, created_at) values (?, ?, ?)').run(followerId, followeeId, now());
+        else this.db.prepare('delete from follows where follower_id = ? and followee_id = ?').run(followerId, followeeId);
+        return enabled;
+    }
+
+    // Applies each configured [follower, followee] username pair once both users exist;
+    // runs at startup and after every login, so the order in which they first sign in does not matter
+    applyDefaultFollows(pairs) {
+        let applied = 0;
+        for (const [follower, followee] of pairs) {
+            if (this.db.prepare('select 1 from default_follows_applied where follower = ? and followee = ?').get(follower, followee)) continue;
+            const from = this.getUserByUsername(follower);
+            const to = this.getUserByUsername(followee);
+            if (!from || !to || from.id === to.id) continue;
+            transaction(this.db, () => {
+                this.setFollow(from.id, to.id, true);
+                this.db.prepare('insert into default_follows_applied (follower, followee, applied_at) values (?, ?, ?)').run(follower, followee, now());
+            });
+            applied++;
+        }
+        return applied;
+    }
+
+    // A user's reminders as seen by `viewerId` (bells show the viewer's own state)
+    profileGames(ownerId, viewerId, today) {
+        return this.userReminders(ownerId, today).map(game => ({
+            ...game,
+            reminded: viewerId === ownerId ? 1 : Number(!!(viewerId != null && this.db.prepare('select 1 from reminders where user_id = ? and game_id = ?').get(viewerId, game.id))),
+        }));
+    }
+
+    // Events ----------------------------------------------------------------
+
+    upsertEvent(event) {
+        this.db.prepare(`insert into events (id, name, slug, description, logo_image_id, start_time, end_time, time_zone, live_stream_url, igdb_updated_at, refreshed_at)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            on conflict(id) do update set name = excluded.name, slug = excluded.slug, description = excluded.description,
+                logo_image_id = excluded.logo_image_id, start_time = excluded.start_time, end_time = excluded.end_time,
+                time_zone = excluded.time_zone, live_stream_url = excluded.live_stream_url,
+                igdb_updated_at = excluded.igdb_updated_at, refreshed_at = excluded.refreshed_at`)
+            .run(event.id, event.name, event.slug, event.description ?? null, event.logoImageId ?? null, event.startTime ?? null,
+                event.endTime ?? null, event.timeZone ?? null, event.liveStreamUrl ?? null, event.updatedAt ?? null, now());
+    }
+
+    // `entries` are [{ gameId, videoId }] in airing order; games must already be cached
+    setEventGames(eventId, entries) {
+        const insert = this.db.prepare('insert or ignore into event_games (event_id, game_id, position, video_id) values (?, ?, ?, ?)');
+        transaction(this.db, () => {
+            this.db.prepare('delete from event_games where event_id = ?').run(eventId);
+            entries.forEach((entry, index) => {
+                if (this.gameExists(entry.gameId)) insert.run(eventId, entry.gameId, index + 1, entry.videoId ?? null);
+            });
+        });
+    }
+
+    getEvent(slug) {
+        return this.db.prepare('select * from events where slug = ?').get(slug) ?? null;
+    }
+
+    eventIgdbUpdatedAt(eventId) {
+        return this.db.prepare('select igdb_updated_at from events where id = ?').get(eventId)?.igdb_updated_at ?? null;
+    }
+
+    // Newest first; events without a start time last
+    listEvents(sinceUnix) {
+        return this.db.prepare(`select e.*, (select count(*) from event_games eg where eg.event_id = e.id) as game_count
+            from events e where e.start_time >= ? or e.start_time is null
+            order by e.start_time is null, e.start_time desc, e.name`).all(sinceUnix);
+    }
+
+    liveEvents(nowUnix) {
+        return this.db.prepare('select * from events where start_time is not null and end_time is not null and start_time <= ? and end_time >= ?').all(nowUnix, nowUnix);
+    }
+
+    // Cards for an event in airing order, each with its next release (or latest past one)
+    eventGames(eventId, userId = null, today = '0000-00-00') {
+        const rows = this.db.prepare(`select g.*, eg.position, coalesce(eg.video_id, g.video_id) as video_id,
+                coalesce((select min(day) from releases r where r.game_id = g.id and r.day >= ?),
+                         (select max(day) from releases r where r.game_id = g.id)) as next_day,
+                (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
+                exists(select 1 from reminders m where m.game_id = g.id and m.user_id = ?) as reminded
+            from event_games eg join games g on g.id = eg.game_id where eg.event_id = ? order by eg.position`).all(today, userId, eventId);
+        return rows.map(row => this.withNextRelease(row, row.next_day));
+    }
+
+    // For each game, the people `userId` follows who have a reminder for it: Map(gameId -> [user])
+    friendsByGame(userId) {
+        const map = new Map();
+        if (userId == null) return map;
+        const rows = this.db.prepare(`select m.game_id, u.id, u.username, u.name from follows f
+            join reminders m on m.user_id = f.followee_id join users u on u.id = f.followee_id
+            where f.follower_id = ? order by lower(coalesce(u.name, u.username))`).all(userId);
+        for (const row of rows) {
+            if (!map.has(row.game_id)) map.set(row.game_id, []);
+            map.get(row.game_id).push({ id: row.id, username: row.username, name: row.name });
+        }
+        return map;
     }
 }

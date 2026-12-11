@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer';
 import { addDays, dayInZone, nextMidnightInZone } from './time.js';
-import { escapeHtml } from './html.js';
+import { formatDay, renderReleaseMail } from './mail/release-mail.js';
+import { unsubscribeUrl as buildUnsubscribeUrl } from './unsubscribe.js';
+import { translator } from './i18n.js';
 
 export function createTransport(smtp) {
     if (!smtp.host || !smtp.from) return null;
@@ -14,23 +16,24 @@ export function createTransport(smtp) {
     });
 }
 
-const longDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-
-export function composeMail({ recipient, day, baseUrl }) {
-    const date = longDate.format(new Date(`${day}T00:00:00Z`));
+export function composeMail({ recipient, day, baseUrl, unsubscribeUrl = null, locale = 'en' }) {
+    const t = translator(locale);
+    const date = formatDay(day, locale);
     const count = recipient.games.length;
-    const subject = count === 1 ? `Out tomorrow: ${recipient.games[0].name}` : `Out tomorrow: ${count} games you're tracking`;
+    const subject = count === 1 ? t('mailSubjectOne', recipient.games[0].name) : t('mailSubjectMany', count);
     const line = game => `${game.name}${game.platforms.length ? ` (${game.platforms.join(' / ')})` : ''}`;
     const text = [
-        `Releasing tomorrow, ${date}:`, '',
+        `${t('mailReleasingTomorrow')} ${date}:`, '',
         ...recipient.games.map(game => `- ${line(game)}${game.url ? `\n  ${game.url}` : ''}`), '',
-        `Manage your reminders: ${baseUrl}/reminders`,
+        `${t('mailManage')}: ${baseUrl}/reminders`, '',
+        t('mailWhy', { site: new URL(baseUrl).host }),
+        ...(unsubscribeUrl ? [`${t('unsubscribe')}: ${unsubscribeUrl}`] : []),
     ].join('\n');
-    const html = `<p>Releasing tomorrow, <strong>${escapeHtml(date)}</strong>:</p><ul>${recipient.games.map(game =>
-        `<li>${game.url ? `<a href="${escapeHtml(game.url)}">${escapeHtml(game.name)}</a>` : escapeHtml(game.name)}${
-            game.platforms.length ? ` <span style="color:#666">(${escapeHtml(game.platforms.join(' / '))})</span>` : ''}</li>`).join('')
-    }</ul><p><a href="${escapeHtml(baseUrl)}/reminders">Manage your reminders</a></p>`;
-    return { subject, text, html };
+    // Sent as multipart/alternative (text + html); the html's icons travel as inline CID attachments
+    const { html, attachments } = renderReleaseMail({ games: recipient.games, day, baseUrl, unsubscribeUrl, locale });
+    // RFC 8058 one-click unsubscribe: mail clients POST to the same link
+    const list = unsubscribeUrl ? { list: { unsubscribe: unsubscribeUrl }, headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : {};
+    return { subject, text, html, attachments, ...list };
 }
 
 // Sends "releasing tomorrow" mails at 00:00 Europe/Berlin. Each (user, game, day)
@@ -60,7 +63,8 @@ export class Notifier {
         let sent = 0;
         let failed = 0;
         for (const recipient of this.store.pendingNotifications(day)) {
-            const mail = composeMail({ recipient, day, baseUrl: this.config.baseUrl });
+            const unsubscribeUrl = buildUnsubscribeUrl(this.config.baseUrl, this.store.unsubscribeSalt(), recipient);
+            const mail = composeMail({ recipient, day, baseUrl: this.config.baseUrl, unsubscribeUrl, locale: recipient.locale || this.config.defaultUserLocale });
             try {
                 await this.transport.sendMail({ from: this.config.smtp.from, to: recipient.email, ...mail });
                 this.store.markNotified(recipient.userId, recipient.games.map(game => game.id), day);

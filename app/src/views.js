@@ -1,6 +1,7 @@
 import { html, raw, toString } from './html.js';
 import { coverUrl } from './igdb.js';
-import { addDays, dayLabel, estimateLabel, shortDayLabel } from './time.js';
+import { addDays } from './time.js';
+import { eventState } from './events.js';
 
 const icon = {
     bell: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>'),
@@ -12,6 +13,11 @@ const icon = {
     search: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 0 1 6.32 12.9l5.39 5.4-1.41 1.4-5.4-5.39A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z"/></svg>'),
     check: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2L6.6 12l1.4-1.4 2.8 2.8 5.2-5.2 1.4 1.4Z"/></svg>'),
     filter: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 9v6l-4 2v-8Z"/></svg>'),
+    trophy: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v2h4v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V18h3v2H8v-2h3v-2.1A5 5 0 0 1 7.6 12 5 5 0 0 1 3 7V4h4Zm0 4H5v1a3 3 0 0 0 2 2.8Zm10 0v3.8A3 3 0 0 0 19 7V6Z"/></svg>'),
+    people: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13Zm7.6.1A5.6 5.6 0 0 1 18 17.5V20h4v-2.2c0-2.2-2.4-4.2-5.4-4.7Z"/></svg>'),
+    link: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l.03-.03a1 1 0 0 1 1.4 1.4 2 2 0 0 0 0 2.83l-.01-.01a2 2 0 0 0 2.83 0l3.53-3.54a2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0l-.7.7a1 1 0 1 1-1.42-1.4l.71-.72a4 4 0 0 1 5.66 5.66l-3.54 3.54a4 4 0 0 1-5.66 0 4 4 0 0 1 0-5.66Zm2.8-2.8a1 1 0 0 1 0 1.4 1 1 0 0 1-1.4-1.4 2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0L5.64 11.3a2 2 0 0 0 0 2.83 2 2 0 0 0 2.83 0l.7-.7a1 1 0 0 1 1.42 1.4l-.71.72a4 4 0 0 1-5.66-5.66l3.54-3.54a4 4 0 0 1 5.66 0 4 4 0 0 1 0 5.66Z"/></svg>'),
+    chevron: raw('<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z"/></svg>'),
+    live: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>'),
     user: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5Z"/></svg>'),
 };
 
@@ -19,6 +25,7 @@ const ANTICIPATED_HYPES = 5;
 // Year estimates can hold over a thousand games; show the most anticipated first
 const TENTATIVE_PREVIEW = 24;
 const PRECISION_ORDER = ['month', 'quarter', 'year'];
+const TIME_ZONE = 'Europe/Berlin';
 
 function query(params) {
     const search = new URLSearchParams();
@@ -27,6 +34,15 @@ function query(params) {
     }
     const text = search.toString();
     return text ? `?${text}` : '';
+}
+
+// Fills `{name}` placeholders in translated text with HTML fragments (icons, links), escaping the rest
+function fill(text, fragments) {
+    // One wrapping span, so flex containers like .empty don't put gaps around the fragments
+    return html`<span>${text.split(/(\{\w+\})/).map(part => {
+        const name = /^\{(\w+)\}$/.exec(part)?.[1];
+        return name && name in fragments ? fragments[name] : part;
+    })}</span>`;
 }
 
 function filterQuery(ctx) {
@@ -42,34 +58,50 @@ function filterOptions(ctx) {
 }
 
 function bell(game, ctx) {
-    const label = `${game.reminded ? 'Remove reminder for' : 'Remind me about'} ${game.name}`;
+    const { t } = ctx;
+    const label = game.reminded ? t('removeReminderFor', game.name) : t('remindMeAbout', game.name);
     if (!ctx.user) {
-        return html`<a class="bell" href="/login${query({ return: ctx.path })}" title="Log in to set reminders" aria-label="${label}">${icon.bell}<span>${game.reminder_count}</span></a>`;
+        return html`<a class="bell" href="/login${query({ return: ctx.path })}" title="${t('logInToRemind')}" aria-label="${label}">${icon.bell}</a>`;
     }
-    return html`<button type="button" class="bell${game.reminded ? ' on' : ''}" data-game="${game.id}" aria-pressed="${game.reminded ? 'true' : 'false'}" title="${label}" aria-label="${label}">${icon.bell}<span>${game.reminder_count}</span></button>`;
+    return html`<button type="button" class="bell${game.reminded ? ' on' : ''}" data-game="${game.id}" aria-pressed="${game.reminded ? 'true' : 'false'}" title="${label}" aria-label="${label}">${icon.bell}</button>`;
 }
 
-function card(game, ctx, { wide = false, showDay = false } = {}) {
+// Avatars of people the viewer follows who also track this game
+const FRIEND_AVATARS = 4;
+function friendAvatars(game, ctx) {
+    const friends = ctx.friendsByGame?.get(game.id) ?? [];
+    if (!friends.length) return '';
+    const names = friends.map(friend => friend.name || friend.username).join(', ');
+    const extra = friends.length - FRIEND_AVATARS;
+    return html`<span class="friends" title="${ctx.t('alsoFollowing', names)}" aria-label="${ctx.t('alsoFollowing', names)}">
+        ${friends.slice(0, FRIEND_AVATARS).map(friend => html`<a href="/u/${encodeURIComponent(friend.username)}" title="${friend.name || friend.username}">${avatar(friend, 'small')}</a>`)}
+        ${extra > 0 ? html`<span class="avatar small more-friends">+${extra}</span>` : ''}
+    </span>`;
+}
+
+function card(game, ctx, { wide = false, showDay = false, numbered = false } = {}) {
+    const { t } = ctx;
     const cover = coverUrl(game.cover_image_id);
     const art = wide ? coverUrl(game.art_image_id, 't_screenshot_big') : null;
     const anticipated = game.hypes >= ANTICIPATED_HYPES;
     const tentative = game.day && game.precision && game.precision !== 'day';
-    const dayText = tentative ? estimateLabel(game.precision, game.day, { withYear: true })
-        : game.day ? (showDay ? dayLabel(game.day, ctx.today) : null) : (showDay ? 'No date yet' : null);
+    const dayText = tentative ? t.estimateLabel(game.precision, game.day, { withYear: true })
+        : game.day ? (showDay ? t.dayLabel(game.day, ctx.today) : null) : (showDay ? t('noDateYet') : null);
     return html`<article class="card${wide ? ' wide' : ''}">
         ${art ? html`<img class="art" src="${art}" alt="" loading="lazy">` : ''}
         <a class="cover" href="${game.url || '#'}" target="_blank" rel="noopener">
-            ${cover ? html`<img src="${cover}" alt="${game.name} cover" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>No image</span></span>`}
-            ${anticipated ? html`<span class="badge">${icon.flame}Anticipated</span>` : ''}
-            ${tentative ? html`<span class="badge est" title="Tentative release date">${estimateLabel(game.precision, game.day)}</span>` : ''}
+            ${cover ? html`<img src="${cover}" alt="${t('cover', game.name)}" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>${t('noImage')}</span></span>`}
+            ${anticipated ? html`<span class="badge">${icon.flame}${t('anticipated')}</span>` : ''}
+            ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}
         </a>
         <div class="meta">
             <h3 title="${game.name}">${game.name}</h3>
-            <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || 'Platforms TBA'}</span></p>
-            ${dayText ? html`<p class="when${tentative ? ' est' : ''}"${tentative ? raw(' title="Tentative release date"') : ''}>${icon.calendar}<span>${dayText}</span></p>` : ''}
+            <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || t('platformsTba')}</span></p>
+            ${dayText ? html`<p class="when${tentative ? ' est' : ''}"${tentative ? html` title="${t('tentativeDate')}"` : ''}>${icon.calendar}<span>${dayText}</span></p>` : ''}
             <div class="actions">
-                ${game.video_id ? html`<a class="play" href="https://www.youtube.com/watch?v=${game.video_id}" target="_blank" rel="noopener" title="Watch trailer" aria-label="Watch the ${game.name} trailer">${icon.play}</a>` : html`<span class="play disabled" aria-hidden="true">${icon.play}</span>`}
+                ${game.video_id ? html`<a class="play" href="https://www.youtube.com/watch?v=${game.video_id}" target="_blank" rel="noopener" title="${t('watchTrailer')}" aria-label="${t('watchTrailerOf', game.name)}">${icon.play}</a>` : html`<span class="play disabled" aria-hidden="true">${icon.play}</span>`}
                 ${bell(game, ctx)}
+                ${friendAvatars(game, ctx)}
             </div>
         </div>
     </article>`;
@@ -78,76 +110,82 @@ function card(game, ctx, { wide = false, showDay = false } = {}) {
 function grid(games, ctx, options = {}) {
     // The two most anticipated releases of a day get the wide treatment, like the featured row
     const featured = options.feature ? new Set(games.filter(g => g.hypes >= ANTICIPATED_HYPES && g.art_image_id && (g.precision ?? 'day') === 'day').slice(0, 2).map(g => g.id)) : new Set();
-    return html`<div class="grid">${games.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay }))}</div>`;
+    return html`<div class="grid">${games.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay, numbered: options.numbered }))}</div>`;
 }
 
 function sidebar(ctx) {
+    const { t } = ctx;
     const nav = (href, label, iconSvg, active) => html`<a class="nav${active ? ' active' : ''}" href="${href}">${iconSvg}<span>${label}</span></a>`;
     const selected = new Set(ctx.platforms);
     const shortcut = platform => html`<button type="submit" name="platform" value="${platform}" class="sub${selected.size === 1 && selected.has(platform) ? ' active' : ''}">${platform}</button>`;
     return html`<aside class="sidebar">
-        <a class="logo" href="/" aria-label="gamereleases home"><span class="mark"><i></i><i></i><i></i></span><span>gamereleases</span></a>
+        <a class="logo" href="/" aria-label="${t('home')}"><span class="mark"><i></i><i></i><i></i></span><span>gamereleases</span></a>
         <nav>
-            ${nav('/', 'Calendar', icon.home, ctx.view === 'calendar')}
-            ${nav('/hot', 'Hot', icon.flame, ctx.view === 'hot')}
-            ${nav('/search', 'Search', icon.search, ctx.view === 'search')}
-            ${nav('/reminders', 'My reminders', icon.bell, ctx.view === 'reminders')}
+            ${nav('/', t('calendar'), icon.home, ctx.view === 'calendar')}
+            ${nav('/hot', t('hot'), icon.flame, ctx.view === 'hot')}
+            ${nav('/events', t('events'), icon.trophy, ctx.view === 'events')}
+            ${nav('/search', t('search'), icon.search, ctx.view === 'search')}
+            ${nav('/reminders', t('myReminders'), icon.bell, ctx.view === 'reminders')}
+            ${nav('/people', t('people'), icon.people, ctx.view === 'people')}
         </nav>
-        <form class="group" method="post" action="/filters">
-            <input type="hidden" name="destination" value="${ctx.basePath === '/hot' ? '/hot' : '/'}">
-            ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
-            ${filterOptions(ctx)}
-            <div class="group-title">${icon.pad}<span>Games</span></div>
-            <button type="submit" name="all" value="1" class="sub${ctx.allPlatforms.every(p => selected.has(p)) ? ' active' : ''}">All</button>
-            ${ctx.allPlatforms.map(platform => shortcut(platform))}
-        </form>
+        <details class="platform-nav" data-remember="platform-nav">
+            <summary class="nav">${icon.pad}<span>${t('platforms')}</span>${icon.chevron}</summary>
+            <form method="post" action="/filters">
+                <input type="hidden" name="destination" value="${ctx.basePath === '/hot' ? '/hot' : '/'}">
+                ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
+                ${filterOptions(ctx)}
+                <button type="submit" name="all" value="1" class="sub${ctx.allPlatforms.every(p => selected.has(p)) ? ' active' : ''}">${t('all')}</button>
+                ${ctx.allPlatforms.map(platform => shortcut(platform))}
+            </form>
+        </details>
         <div class="account">
-            <div class="group-title small">Account</div>
+            <div class="group-title small">${t('account')}</div>
             ${ctx.user ? html`
-                <a class="nav" href="/reminders">${icon.user}<span>${ctx.user.name || ctx.user.username}</span></a>
-                <form method="post" action="/logout"><button class="nav linkish" type="submit">${icon.user}<span>Log out</span></button></form>`
-            : html`<a class="nav" href="/login${query({ return: ctx.path })}">${icon.user}<span>Log in</span></a>`}
+                <a class="nav${ctx.view === 'profile' ? ' active' : ''}" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user, 'small')}<span>${ctx.user.name || ctx.user.username}</span></a>
+                <form method="post" action="/logout"><button class="nav linkish" type="submit">${icon.user}<span>${t('logOut')}</span></button></form>`
+            : html`<a class="nav" href="/login${query({ return: ctx.path })}">${icon.user}<span>${t('logIn')}</span></a>`}
         </div>
     </aside>`;
 }
 
 function filters(ctx) {
     if (!ctx.showFilters) return '';
+    const { t } = ctx;
     const selected = new Set(ctx.platforms);
     return html`<aside class="filters">
         <form method="post" action="/filters" class="filter-form">
             <input type="hidden" name="destination" value="${ctx.basePath}">
             ${filterOptions(ctx)}
-            <h2>${icon.filter}<span>Filter</span></h2>
+            <h2>${icon.filter}<span>${t('filter')}</span></h2>
             ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
             <fieldset>
-                <legend>Versions</legend>
+                <legend>${t('versions')}</legend>
                 ${ctx.allPlatforms.map(platform => html`<label><input type="checkbox" name="platform" value="${platform}"${selected.has(platform) ? raw(' checked') : ''}><span>${platform}</span></label>`)}
             </fieldset>
-            <noscript><button type="submit">Apply</button></noscript>
+            <noscript><button type="submit">${t('apply')}</button></noscript>
         </form>
     </aside>`;
 }
 
 function topbar(ctx) {
+    const { t } = ctx;
     const tab = (href, label, iconSvg, active) => html`<a class="tab${active ? ' active' : ''}" href="${href}${query(filterQuery(ctx))}">${iconSvg}<span>${label}</span></a>`;
     return html`<header class="topbar">
         ${ctx.view === 'calendar' ? html`<form class="datepick" method="get" action="/">
             ${filterState(ctx)}
-            <label>${icon.check}<strong>${shortDayLabel(ctx.from)}</strong><span>${ctx.from === ctx.today ? 'Today' : dayLabel(ctx.from, ctx.today)}</span>
-            <input type="date" name="from" value="${ctx.from}" aria-label="Jump to date"></label>
-            ${ctx.from !== ctx.today ? html`<a class="today" href="/${query(filterQuery(ctx))}">Today</a>` : ''}
-        </form>` : html`<div class="title">${ctx.title}</div>`}
+            <label>${icon.check}<strong>${t.shortDayLabel(ctx.from)}</strong><span>${t.dayLabel(ctx.from, ctx.today)}</span>
+            <input type="date" name="from" value="${ctx.from}" aria-label="${t('jumpToDate')}"></label>
+            ${ctx.from !== ctx.today ? html`<a class="today" href="/${query(filterQuery(ctx))}">${t('today')}</a>` : ''}
+        </form>` : html`<div class="title">${ctx.topTitle ?? ctx.title}</div>`}
         <div class="tabs">
-            ${tab('/', 'Calendar', icon.calendar, ctx.view === 'calendar')}
-            ${tab('/hot', 'Hot', icon.flame, ctx.view === 'hot')}
+            ${tab('/', t('calendar'), icon.calendar, ctx.view === 'calendar')}
+            ${tab('/hot', t('hot'), icon.flame, ctx.view === 'hot')}
         </div>
-        <div class="title right">Games</div>
     </header>`;
 }
 
 export function layout(ctx, content) {
-    return '<!doctype html>' + toString(html`<html lang="en">
+    return '<!doctype html>' + toString(html`<html lang="${ctx.t.locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -170,16 +208,18 @@ export function layout(ctx, content) {
 </html>`);
 }
 
-function tentativeGroup(day, precision, games, ctx, { days, showAll }) {
+function tentativeGroup(day, precision, games, ctx, { showAll }) {
+    const { t } = ctx;
     const shown = showAll ? games : games.slice(0, TENTATIVE_PREVIEW);
     return html`<div class="tentative">
-        <h3><span>Tentative dates</span><span class="chip">${estimateLabel(precision, day)}</span><small class="count">${games.length} ${games.length === 1 ? 'game' : 'games'}</small></h3>
+        <h3><span>${t('tentativeDates')}</span><span class="chip">${t.estimateLabel(precision, day)}</span><small class="count">${t('gameCount', games.length)}</small></h3>
         ${grid(shown, ctx)}
-        ${shown.length < games.length ? html`<a class="more" href="/${query({ from: day, days: 1, all: 1, ...filterQuery(ctx) })}">Show all ${games.length} · ${estimateLabel(precision, day, { withYear: true })}</a>` : ''}
+        ${shown.length < games.length ? html`<a class="more" href="/${query({ from: day, days: 1, all: 1, ...filterQuery(ctx) })}">${t('showAll', games.length, t.estimateLabel(precision, day, { withYear: true }))}</a>` : ''}
     </div>`;
 }
 
 export function calendarPage(ctx, releases, { days, showAll = false }) {
+    const { t } = ctx;
     const byDay = new Map();
     for (const game of releases) {
         if (!byDay.has(game.day)) byDay.set(game.day, { exact: [], tentative: new Map() });
@@ -193,64 +233,63 @@ export function calendarPage(ctx, releases, { days, showAll = false }) {
     const later = addDays(ctx.from, days);
     const earlier = addDays(ctx.from, -days);
     const content = html`
-        ${byDay.size === 0 ? html`<p class="empty">No releases with a known date between ${shortDayLabel(ctx.from)} and ${shortDayLabel(addDays(later, -1))}${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>` : ''}
+        ${byDay.size === 0 ? html`<p class="empty">${t('noReleasesBetween', t.shortDayLabel(ctx.from), t.shortDayLabel(addDays(later, -1)))}${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>` : ''}
         ${[...byDay].map(([day, { exact, tentative }]) => html`<section class="day">
-            <h2><span>${dayLabel(day, ctx.today)}</span>${day !== ctx.today && day !== addDays(ctx.today, 1) ? '' : html`<small>${shortDayLabel(day)}</small>`}${exact.length ? html`<small class="count">${exact.length} ${exact.length === 1 ? 'game' : 'games'}</small>` : ''}</h2>
+            <h2><span>${t.dayLabel(day, ctx.today)}</span>${day !== ctx.today && day !== addDays(ctx.today, 1) ? '' : html`<small>${t.shortDayLabel(day)}</small>`}${exact.length ? html`<small class="count">${t('gameCount', exact.length)}</small>` : ''}</h2>
             ${exact.length ? grid(exact, ctx, { feature: true }) : ''}
-            ${PRECISION_ORDER.filter(p => tentative.has(p)).map(p => tentativeGroup(day, p, tentative.get(p), ctx, { days, showAll }))}
+            ${PRECISION_ORDER.filter(p => tentative.has(p)).map(p => tentativeGroup(day, p, tentative.get(p), ctx, { showAll }))}
         </section>`)}
         <nav class="pager">
-            <a href="/${query({ from: earlier, days: days === 14 ? null : days, ...filterQuery(ctx) })}">← ${shortDayLabel(earlier)}</a>
-            <a href="/${query({ from: later, days: days === 14 ? null : days, ...filterQuery(ctx) })}">${shortDayLabel(later)} →</a>
+            <a href="/${query({ from: earlier, days: days === 14 ? null : days, ...filterQuery(ctx) })}">← ${t.shortDayLabel(earlier)}</a>
+            <a href="/${query({ from: later, days: days === 14 ? null : days, ...filterQuery(ctx) })}">${t.shortDayLabel(later)} →</a>
         </nav>`;
     return layout(ctx, content);
 }
 
 export function hotPage(ctx, releases) {
+    const { t } = ctx;
     const content = releases.length
-        ? html`<section class="day"><h2><span>Most anticipated</span><small class="count">next ${releases.length}</small></h2>${grid(releases, ctx, { showDay: true })}</section>`
-        : html`<p class="empty">Nothing upcoming yet${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>`;
+        ? html`<section class="day"><h2><span>${t('mostAnticipated')}</span><small class="count">${t('nextN', releases.length)}</small></h2>${grid(releases, ctx, { showDay: true })}</section>`
+        : html`<p class="empty">${t('nothingUpcoming')}${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>`;
     return layout(ctx, content);
 }
 
 export function searchPage(ctx, results, { q, error }) {
+    const { t } = ctx;
     const content = html`
         <form class="search" method="get" action="/search">
-            <input type="search" name="q" value="${q}" placeholder="Search games…" autofocus aria-label="Search games">
-            <button type="submit">${icon.search}<span>Search</span></button>
+            <input type="search" name="q" value="${q}" placeholder="${t('searchPlaceholder')}" autofocus aria-label="${t('searchLabel')}">
+            <button type="submit">${icon.search}<span>${t('search')}</span></button>
         </form>
         ${error ? html`<p class="flash">${error}</p>` : ''}
-        ${q && !results.length ? html`<p class="empty">No games found for “${q}”.</p>` : ''}
+        ${q && !results.length ? html`<p class="empty">${t('noGamesFor', q)}</p>` : ''}
         ${results.length ? grid(results, ctx, { showDay: true }) : ''}`;
     return layout(ctx, content);
 }
 
-const syncedFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
 function mailPanel(ctx, accountUrl) {
+    const { t } = ctx;
     const user = ctx.user;
     const enabled = user.email_notifications !== 0;
-    const synced = user.email_synced_at ? syncedFormat.format(new Date(user.email_synced_at * 1000)) : null;
+    const synced = user.email_synced_at ? t.timestamp(user.email_synced_at, TIME_ZONE) : null;
     return html`<section class="panel">
-        <h2>Release mails</h2>
+        <h2>${t('releaseMails')}</h2>
         <form method="post" action="/reminders/notifications" class="mail-form">
             <label class="toggle"><input type="checkbox" name="enabled" value="1"${enabled ? raw(' checked') : ''}>
-                <span>Email me at 00:00 (Europe/Berlin) the day before a tracked game releases</span></label>
-            <noscript><button type="submit" class="secondary">Save</button></noscript>
+                <span>${t('mailToggle')}</span></label>
+            <noscript><button type="submit" class="secondary">${t('save')}</button></noscript>
         </form>
-        <p class="muted">${enabled ? 'Sending to' : 'Mails are off. Address on file:'} <strong>${user.email || 'no address on your SSO account'}</strong>${synced ? html` <span class="synced">(from SSO, ${synced})</span>` : ''}</p>
+        <p class="muted">${enabled ? t('sendingTo') : t('mailsOff')} <strong>${user.email || t('noAddress')}</strong>${synced ? html` <span class="synced">${t('fromSso', synced)}</span>` : ''}</p>
         ${accountUrl ? html`<p class="sso-links">
-            <a class="button secondary" href="${accountUrl}">Change email in SSO</a>
-            <a class="button secondary" href="/auth/refresh?return=%2Freminders">Refresh from SSO</a>
+            <a class="button secondary" href="${accountUrl}">${t('changeEmail')}</a>
+            <a class="button secondary" href="/auth/refresh?return=%2Freminders">${t('refreshFromSso')}</a>
         </p>
-        <p class="muted small">The address comes from your SSO account. After changing it there, use the account page's back link or "Refresh from SSO" so this app picks it up. If SSO asks you to verify the new address first, refresh again after confirming it.</p>` : ''}
+        <p class="muted small">${t('ssoHint')}</p>` : ''}
     </section>`;
 }
 
 export function remindersPage(ctx, reminders, { icsUrl, accountUrl = null, popscore }) {
-    const upcoming = reminders.filter(g => g.day);
-    const undated = reminders.filter(g => !g.day && !g.past_day);
-    const released = reminders.filter(g => !g.day && g.past_day).map(g => ({ ...g, day: g.past_day, precision: 'day' }));
+    const { t } = ctx;
     const content = html`
         ${ctx.isAdmin && popscore ? html`<section class="panel" data-popscore>
             <h2>IGDB popularity refresh <span data-popscore-busy hidden aria-label="Running" class="spinner"></span></h2>
@@ -264,26 +303,179 @@ export function remindersPage(ctx, reminders, { icsUrl, accountUrl = null, popsc
             <noscript><p>Enable JavaScript to view progress and control background refreshes.</p></noscript>
         </section>` : ''}
         <section class="panel">
-            <h2>Calendar subscription</h2>
-            <p>Subscribe to this address in your calendar app. It updates on its own and needs no login, so treat it like a password.</p>
+            <h2>${t('calendarSubscription')}</h2>
+            <p>${t('calendarHint')}</p>
             <div class="ics">
-                <input type="text" readonly value="${icsUrl}" aria-label="Calendar subscription URL" id="ics-url">
-                <button type="button" data-copy="ics-url">Copy</button>
-                <a class="button" href="${icsUrl.replace(/^https?:/, 'webcal:')}">Subscribe</a>
+                <input type="text" readonly value="${icsUrl}" aria-label="${t('calendarUrl')}" id="ics-url">
+                <button type="button" data-copy="ics-url" data-copy-label="${t('copy')}" data-copied-label="${t('copied')}">${t('copy')}</button>
+                <a class="button" href="${icsUrl.replace(/^https?:/, 'webcal:')}">${t('subscribe')}</a>
             </div>
             <form method="post" action="/reminders/ics/regenerate" class="regen">
-                <button type="submit" class="secondary">Generate a new address</button>
-                <span>The current address stops working immediately.</span>
+                <button type="submit" class="secondary">${t('newAddress')}</button>
+                <span>${t('newAddressHint')}</span>
             </form>
         </section>
         ${mailPanel(ctx, accountUrl)}
-        ${!reminders.length ? html`<p class="empty">No reminders yet. Click the ${icon.bell} on any game to add it.</p>` : ''}
-        ${upcoming.length ? html`<section class="day"><h2><span>Upcoming</span><small class="count">${upcoming.length}</small></h2>${grid(upcoming, ctx, { showDay: true })}</section>` : ''}
-        ${undated.length ? html`<section class="day"><h2><span>No date yet</span><small class="count">${undated.length}</small></h2>${grid(undated, ctx, { showDay: true })}</section>` : ''}
-        ${released.length ? html`<section class="day"><h2><span>Released</span><small class="count">${released.length}</small></h2>${grid(released, ctx, { showDay: true })}</section>` : ''}`;
+        ${!reminders.length ? html`<p class="empty">${fill(t('noRemindersYet'), { bell: icon.bell })}</p>` : ''}
+        ${reminderSections(reminders, ctx)}`;
+    return layout(ctx, content);
+}
+
+function reminderSections(reminders, ctx) {
+    const { t } = ctx;
+    const upcoming = reminders.filter(g => g.day);
+    const undated = reminders.filter(g => !g.day && !g.past_day);
+    const released = reminders.filter(g => !g.day && g.past_day).map(g => ({ ...g, day: g.past_day, precision: 'day' }));
+    const section = (title, games) => games.length
+        ? html`<section class="day"><h2><span>${title}</span><small class="count">${games.length}</small></h2>${grid(games, ctx, { showDay: true })}</section>` : '';
+    return html`${section(t('upcoming'), upcoming)}${section(t('noDateYet'), undated)}${section(t('released'), released)}`;
+}
+
+// People ------------------------------------------------------------------
+
+const AVATAR_HUES = 8;
+
+export function avatarHue(username) {
+    let hash = 0;
+    for (const char of String(username)) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+    return hash % AVATAR_HUES;
+}
+
+function initials(user) {
+    const words = String(user.name || user.username).trim().split(/[\s._-]+/).filter(Boolean);
+    return ((words[0]?.[0] ?? '?') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
+}
+
+function avatar(user, size = '') {
+    return html`<span class="avatar hue-${avatarHue(user.username)}${size ? ` ${size}` : ''}" aria-hidden="true">${initials(user)}</span>`;
+}
+
+function followButton(person, ctx, returnTo) {
+    if (!ctx.user || person.id === ctx.user.id) return '';
+    const { t } = ctx;
+    return html`<form method="post" action="/u/${encodeURIComponent(person.username)}/follow" class="follow-form">
+        <input type="hidden" name="enabled" value="${person.followed ? '0' : '1'}">
+        <input type="hidden" name="return" value="${returnTo}">
+        <button type="submit" class="${person.followed ? 'secondary following' : ''}" aria-pressed="${person.followed ? 'true' : 'false'}">${person.followed ? t('following') : t('follow')}</button>
+    </form>`;
+}
+
+export function peoplePage(ctx, people) {
+    const { t } = ctx;
+    const content = html`<section class="people">
+        ${people.map(person => html`<div class="person">
+            <a class="person-link" href="/u/${encodeURIComponent(person.username)}">${avatar(person)}
+                <span><strong>${person.name || person.username}</strong><small>@${person.username} · ${t('gameCount', person.reminder_count)} · ${t('followerCount', person.follower_count)}</small></span></a>
+            ${person.id === ctx.user.id ? html`<span class="you">${t('you')}</span>` : followButton(person, ctx, '/people')}
+        </div>`)}
+    </section>`;
+    return layout(ctx, content);
+}
+
+// Released reminders show their last release day; upcoming come first, then undated, then released
+function datedForProfile(games) {
+    return games.map(game => !game.day && game.past_day ? { ...game, day: game.past_day, precision: 'day' } : game);
+}
+
+export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl }) {
+    const { t } = ctx;
+    const path = `/u/${encodeURIComponent(profile.username)}`;
+    const name = profile.name || profile.username;
+    const personLink = person => html`<a class="person-heading" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`;
+    const withShared = shared.filter(entry => entry.games.length);
+    const sharedSection = own
+        ? html`<section class="profile-section"><h2>${t('followedByFriends')}</h2>
+            ${withShared.length
+                ? withShared.map(({ person, games: both }) => html`<div class="day"><h3>${personLink(person)}<small class="count">${t('gameCount', both.length)}</small></h3>${grid(datedForProfile(both), ctx, { showDay: true })}</div>`)
+                : html`<p class="empty">${following.length ? t('noSharedGames') : fill(t('followPeopleHint'), { people: html`<a href="/people">${t('people')}</a>` })}</p>`}
+        </section>`
+        : withShared.length
+            ? html`<section class="profile-section"><h2>${t('followedByYouAnd', name)}</h2>${grid(datedForProfile(withShared[0].games), ctx, { showDay: true })}</section>`
+            : '';
+    const content = html`<section class="profile-head">
+            ${avatar(profile, 'large')}
+            <div class="profile-title">
+                <h1>${name}</h1>
+                <p class="muted">@${profile.username} · ${t('followerCount', profile.follower_count)} · ${t('followingCount', profile.following_count)}</p>
+            </div>
+            ${followButton(profile, ctx, path)}
+        </section>
+        ${own ? html`<section class="calendar-links" aria-label="${t('calendarSubscription')}">
+            <a class="button" href="${googleCalendarUrl}" target="_blank" rel="noopener noreferrer">${icon.calendar}<span>${t('subscribeGoogle')}</span></a>
+            <button type="button" class="secondary" data-copy-value="${icsUrl}" data-copied-label="${t('calendarLinkCopied')}" data-failed-label="${t('copyFailed')}" title="${t('copyIcalHint')}">${icon.link}<span>${t('copyIcal')}</span></button>
+            <span class="copied" role="status" aria-live="polite"></span>
+        </section>` : ''}
+        ${following.length ? html`<section class="following"><h2>${t('following')}</h2><div class="chips">${following.map(person =>
+            html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`)}</div></section>` : ''}
+        ${sharedSection}
+        <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}<small class="count">${t('gameCount', games.length)}</small></h2>
+            ${games.length ? grid(datedForProfile(games), ctx, { showDay: true }) : html`<p class="empty">${own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t('noGamesOther')}</p>`}
+        </section>`;
+    return layout(ctx, content);
+}
+
+// Events ------------------------------------------------------------------
+
+function eventWhen(event, t, { long = false } = {}) {
+    if (!event.start_time) return t('dateTba');
+    return long ? t.eventSpan(event.start_time, event.end_time, TIME_ZONE) : t.eventDay(event.start_time, TIME_ZONE);
+}
+
+function stateChip(state, t) {
+    if (state === 'live') return html`<span class="chip live">${icon.live}${t('liveNow')}</span>`;
+    if (state === 'upcoming') return html`<span class="chip upcoming">${t('upcoming')}</span>`;
+    return '';
+}
+
+export function eventsPage(ctx, events, { nowUnix, configured, synced }) {
+    const { t } = ctx;
+    const tile = event => html`<a class="event-tile" href="/events/${encodeURIComponent(event.slug)}">
+        <span class="event-logo">${event.logo_image_id ? html`<img src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="" loading="lazy">` : html`${icon.trophy}`}</span>
+        <span class="event-meta"><strong>${event.name}</strong>
+            <small>${eventWhen(event, t)} · ${t('gameCount', event.game_count)}</small>
+            ${stateChip(eventState(event, nowUnix), t)}</span>
+    </a>`;
+    const content = events.length
+        ? html`<section class="events">${events.map(tile)}</section>`
+        : html`<p class="empty">${!configured ? t('noEventsConfigured') : synced ? t('noEvents') : t('firstEventSync')}</p>`;
+    return layout(ctx, content);
+}
+
+export function eventPage(ctx, event, games, { nowUnix }) {
+    const { t } = ctx;
+    const state = eventState(event, nowUnix);
+    const content = html`<section class="event-head"${state === 'live' ? raw(' data-live-refresh="60"') : ''}>
+            ${event.logo_image_id ? html`<img class="event-logo-large" src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="">` : ''}
+            <div>
+                <h1>${event.name} ${stateChip(state, t)}</h1>
+                <p class="when">${icon.calendar}<span>${eventWhen(event, t, { long: true })}</span></p>
+                ${state === 'live' ? html`<p class="muted small">${t('liveHint')}</p>` : ''}
+                ${event.live_stream_url && state !== 'past' ? html`<p><a class="more" href="${event.live_stream_url}" target="_blank" rel="noopener">${icon.play} ${t('watchStream')}</a></p>` : ''}
+            </div>
+        </section>
+        ${games.length
+            ? html`<section class="day"><h2><span>${t('shownInOrder')}</span><small class="count">${t('gameCount', games.length)}</small></h2>${grid(games, ctx, { showDay: true, numbered: true })}</section>`
+            : html`<p class="empty">${state === 'upcoming' ? t('noGamesAnnounced') : t('igdbListsNone')}</p>`}`;
     return layout(ctx, content);
 }
 
 export function messagePage(ctx, title, message, status) {
-    return layout({ ...ctx, title }, html`<section class="panel"><h2>${title}</h2><p>${message}</p>${status === 401 ? html`<p><a class="button" href="/login${query({ return: ctx.path })}">Log in</a></p>` : ''}</section>`);
+    return layout({ ...ctx, title }, html`<section class="panel"><h2>${title}</h2><p>${message}</p>${status === 401 ? html`<p><a class="button" href="/login${query({ return: ctx.path })}">${ctx.t('logIn')}</a></p>` : ''}</section>`);
+}
+
+function maskEmail(email) {
+    const [local, domain] = String(email).split('@');
+    return `${local.slice(0, 1)}•••@${domain ?? ''}`;
+}
+
+export function unsubscribePage(ctx, user, { action, done }) {
+    const { t } = ctx;
+    const content = done
+        ? html`<section class="panel"><h2>${t('unsubscribedTitle')}</h2>
+            <p>${t('unsubscribedText', maskEmail(user.email))}</p>
+            <p><a class="button secondary" href="/reminders">${t('turnMailsBackOn')}</a></p></section>`
+        : html`<section class="panel"><h2>${t('unsubscribeTitle')}</h2>
+            <p>${user.email_notifications === 0 ? t('alreadyOff') : t('stopMailsFor')} <strong>${maskEmail(user.email)}</strong>.</p>
+            <form method="post" action="${action}"><button type="submit">${t('unsubscribe')}</button></form></section>`;
+    return layout(ctx, content);
 }

@@ -93,6 +93,25 @@ export function mapGame(raw) {
     };
 }
 
+const EVENT_FIELDS = 'name,slug,description,start_time,end_time,time_zone,live_stream_url,games,videos,event_logo.image_id,updated_at';
+
+export function mapEvent(raw) {
+    return {
+        id: raw.id,
+        name: raw.name,
+        slug: raw.slug || String(raw.id),
+        description: raw.description ?? null,
+        logoImageId: raw.event_logo?.image_id ?? null,
+        startTime: raw.start_time ?? null,
+        endTime: raw.end_time ?? null,
+        timeZone: raw.time_zone ?? null,
+        liveStreamUrl: raw.live_stream_url ?? null,
+        updatedAt: raw.updated_at ?? null,
+        gameIds: (raw.games ?? []).filter(Number.isInteger),
+        videoIds: (raw.videos ?? []).filter(Number.isInteger),
+    };
+}
+
 function quote(text) {
     return `"${String(text).replace(/["\\]/g, ' ')}"`;
 }
@@ -204,5 +223,33 @@ export class IgdbClient {
     async search(text) {
         const page = await this.query('games', `search ${quote(text)}; fields ${GAME_FIELDS}; limit 40;`);
         return page.map(mapGame);
+    }
+
+    // Events starting at or after `sinceUnix`, plus any without a start time yet
+    async events(sinceUnix) {
+        const events = [];
+        for (let offset = 0; ; offset += PAGE_SIZE) {
+            const page = await this.query('events',
+                `fields ${EVENT_FIELDS}; where start_time >= ${Number(sinceUnix)} | start_time = null; sort id asc; limit ${PAGE_SIZE}; offset ${offset};`);
+            events.push(...page.map(mapEvent));
+            if (page.length < PAGE_SIZE) return events;
+        }
+    }
+
+    async eventById(id) {
+        const page = await this.query('events', `fields ${EVENT_FIELDS}; where id = ${Number(id)};`);
+        return page[0] ? mapEvent(page[0]) : null;
+    }
+
+    // Trailers by game_video ID: [{ id, gameId, videoId, name }]
+    async gameVideos(ids) {
+        const videos = [];
+        for (let i = 0; i < ids.length; i += PAGE_SIZE) {
+            const chunk = ids.slice(i, i + PAGE_SIZE).map(Number).filter(Number.isInteger);
+            if (!chunk.length) continue;
+            const page = await this.query('game_videos', `fields game,video_id,name; where id = (${chunk.join(',')}); limit ${PAGE_SIZE};`);
+            videos.push(...page.map(row => ({ id: row.id, gameId: typeof row.game === 'object' ? row.game?.id : row.game, videoId: row.video_id ?? null, name: row.name ?? null })));
+        }
+        return videos;
     }
 }
