@@ -5,9 +5,10 @@ import { EVENT_ORDERS } from './event-orders.js';
 // "Direct" alone is not enough: indie showcases borrow the name ("Monster Taming Direct").
 const NINTENDO = /\bnintendo\b|\bpikmin\b|\bzelda\b|\bmario\b|\bpok[eé]mon\b|\bmetroid\b|\bkirby\b|\bsplatoon\b|\banimal crossing\b|\bfire emblem\b|\bxenoblade\b|\bsmash bros\b|\bdonkey kong\b/i;
 const SHOWCASES = [
-    /\bsummer game fest\b/i,
+    // The main show only, not the partner showcases "…: Summer Game Fest 2026 Edition"
+    /^summer game fest\b/i,
     /^the game awards\b/i,
-    name => /\bdirect\b/i.test(name) && NINTENDO.test(name),
+    name => /\bdirect\b/i.test(name) && NINTENDO.test(name) && !/\bmodding\b|\bfan\b/i.test(name),
     /\bxbox\b/i,
     /\bplaystation\b|\bstate of play\b/i,
     /\bpc gaming show\b/i,

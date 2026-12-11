@@ -116,9 +116,9 @@ test('only the big showcases are shown', () => {
         'Xbox Games Showcase 2026', 'Xbox Developer Direct', 'PlayStation Showcase', 'State of Play', 'PC Gaming Show 2026',
         'gamescom Opening Night Live 2026', 'Gamescom ONL: Opening Night Live']) assert.ok(isShowcase(name), name);
     for (const name of ['Pikmin Day Direct 11.1.2026', 'The Legend of Zelda 40th Anniversary Direct', 'ID@Xbox October 2026 Showcase',
-        'XBOX Tokyo Game Show 2026', 'PC Gaming Show Tokyo Direct 2026', 'State of Play: 2026-9-3']) assert.ok(isShowcase(name), name);
+        'XBOX Tokyo Game Show 2026', 'PC Gaming Show Tokyo Direct 2026', 'State of Play: 2026-9-3', 'Nintendo Direct: Partner Showcase 2.5.2026', 'Xbox @ Gamescom 2026']) assert.ok(isShowcase(name), name);
     for (const name of ['Ubisoft Forward', 'Tokyo Game Show 2026', 'EVO 2026', 'Gamescom 2026', 'Wholesome Direction', 'GDC 2026',
-        'Harvest of Terror 2026: A Horror Game Awards Showcase', 'Monster Taming Direct 09.12.2026', 'Game Devs of Color Expo Direct 2026'])
+        'Harvest of Terror 2026: A Horror Game Awards Showcase', 'Day of the Devs: Summer Game Fest Digital Showcase 2026', 'Women-Led Games Showcase: Summer Game Fest 2026 Edition', 'Super Smash Bros. Ultimate Modding Direct 3.14.2026', 'New Super Mario Bros. Modding Direct 2026', 'Monster Taming Direct 09.12.2026', 'Game Devs of Color Expo Direct 2026'])
         assert.ok(!isShowcase(name), name);
 });
 
