@@ -289,3 +289,62 @@ dialog.modal { position: fixed; }
 .modal-close { position: absolute; top: 10px; right: 12px; width: 32px; height: 32px; padding: 0; justify-content: center; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
 .modal-close:hover { color: var(--text); background: var(--panel-2); }
 .follower-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 260px; }
+
+/* Card / month view switch, left of a section's count */
+.view-toggle { display: inline-flex; gap: 2px; margin: 0 0 0 auto; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; align-self: center; }
+.view-toggle button { width: 30px; height: 26px; padding: 0; justify-content: center; background: none; color: var(--muted); border-radius: 6px; }
+.view-toggle button:hover { color: var(--text); filter: none; }
+.view-toggle button.active { background: var(--panel-2); color: var(--text); }
+.view-toggle + .count { margin-left: 12px !important; }
+.topbar .view-toggle { margin-left: auto; }
+
+/* Month calendars */
+.months { display: flex; flex-direction: column; gap: 26px; }
+.month-title { margin: 0 0 10px; font-size: 17px; color: var(--muted); font-weight: 600; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.month-weekday { padding: 4px 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.month-cell { height: 132px; overflow: hidden; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.month-cell.blank { background: none; border-color: transparent; }
+.month-cell.no-games .month-day { opacity: .55; }
+.month-cell.today { border-color: var(--accent-2); }
+.month-day { font-size: 12px; color: var(--muted); font-weight: 600; }
+.month-cell.today .month-day { color: var(--text); }
+.mini-game { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mini-cover { flex: none; display: grid; place-items: center; width: 22px; height: 29px; border-radius: 3px; overflow: hidden; background: var(--panel-2); color: #5a4b9e; }
+.mini-cover img { width: 100%; height: 100%; object-fit: cover; }
+.mini-cover svg { width: 14px; height: 14px; }
+.mini-name { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
+.mini-name:hover { text-decoration: underline; }
+.bell.mini { flex: none; width: 22px; min-width: 0; height: 22px; padding: 0; border-radius: 5px; border-width: 1px; }
+.bell.mini svg { width: 12px; height: 12px; }
+.month-more { font-size: 12px; color: #c4b5fd; }
+a.month-more:hover { text-decoration: underline; }
+.month-tentative { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; }
+.month-title + .month-tentative { margin-top: 0; }
+.month-tentative .chip { color: #7dd3fc; border: 1px solid var(--line); }
+.tentative-item { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
+.tentative-item small { color: #7dd3fc; white-space: nowrap; }
+@media (max-width: 900px) {
+    .month-cell { height: 96px; padding: 4px; }
+    .mini-name { display: none; }
+}
+
+/* Month name with ← → on the right */
+.month-head { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.month-head .month-title { margin: 0; flex: none; width: 9.5em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.month-nav { display: flex; gap: 6px; margin-left: auto; }
+.month-arrow { display: grid; place-items: center; width: 34px; height: 30px; border: 1px solid var(--line); border-radius: 8px; color: #c4b5fd; font-size: 16px; }
+a.month-arrow:hover { background: var(--panel); color: var(--text); }
+.month-arrow.inactive { opacity: .3; }
+.months[id] { scroll-margin-top: 80px; }
+
+/* Estimated dates in month cells; full names in the lists below a month */
+.mini-game { padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; }
+.mini-game.estimate { border: 1px dashed rgba(125, 211, 252, .6); }
+.mini-game.estimate .mini-name { color: #7dd3fc; }
+/* Legend after the month name, drawn like the entries it explains */
+.month-legend { display: flex; gap: 8px; font-size: 12px; }
+.legend-item { padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+.legend-item.estimate { border: 1px dashed rgba(125, 211, 252, .6); color: #7dd3fc; }
+.tentative-item { max-width: none; }
+.tentative-item .mini-name { flex: none; white-space: normal; overflow: visible; -webkit-mask-image: none; mask-image: none; }

@@ -62,7 +62,7 @@ const MESSAGES = {
         noGamesOwn: 'No games yet. Click the {bell} on any game to follow it.', noGamesOther: 'Not following any games yet.',
         // Events
         dateTba: 'Date to be announced', liveNow: 'Live now',
-        showOlderEvents: n => `Show older events (${n})`, hideOlderEvents: 'Hide older events',
+        showOlderEvents: n => `Show older events (${n})`, viewGrid: 'Cards', viewMonth: 'Month calendar', previousMonth: 'Previous month', nextMonth: 'Next month', legendConfirmed: 'Confirmed date', legendEstimate: 'Announced for month/year', moreOnDay: n => `+${n} more`, hideOlderEvents: 'Hide older events',
         startsIn: days => days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`,
         liveHint: 'New reveals appear here as IGDB adds them; this page updates every minute until the show ends.',
         watchStream: 'Watch the stream', shownInOrder: 'Shown in order',
@@ -134,7 +134,7 @@ const MESSAGES = {
         followPeopleHint: 'Folge {people}, um eure gemeinsamen Spiele zu sehen.',
         noGamesOwn: 'Noch keine Spiele. Klick bei einem Spiel auf {bell}, um es dir zu merken.', noGamesOther: 'Hat sich noch keine Spiele gemerkt.',
         dateTba: 'Termin noch offen', liveNow: 'Jetzt live',
-        showOlderEvents: n => `Ältere Events anzeigen (${n})`, hideOlderEvents: 'Ältere Events ausblenden',
+        showOlderEvents: n => `Ältere Events anzeigen (${n})`, viewGrid: 'Karten', viewMonth: 'Monatskalender', previousMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', legendConfirmed: 'Bestätigtes Datum', legendEstimate: 'Für Monat/Jahr angekündigt', moreOnDay: n => `+${n} weitere`, hideOlderEvents: 'Ältere Events ausblenden',
         startsIn: days => days === 0 ? 'Heute' : days === 1 ? 'Morgen' : `In ${days} Tagen`,
         liveHint: 'Neue Enthüllungen erscheinen hier, sobald IGDB sie einträgt; die Seite aktualisiert sich jede Minute, bis die Show endet.',
         watchStream: 'Stream ansehen', shownInOrder: 'In gezeigter Reihenfolge',
@@ -222,6 +222,9 @@ export function translator(locale) {
             const date = format(intl, { timeZone, weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, new Date(start * 1000))
                 .replace(/(\d), (\d{4})$/, '$1 $2');
             return `${date}: ${hourMinute(intl, start, timeZone)}${end ? ` – ${hourMinute(intl, end, timeZone)}` : ''}`;
+        },
+        weekdayShort(day) {
+            return format(intl, { timeZone: 'UTC', weekday: 'short' }, utcDay(day));
         },
         // "December 2026" / "Dezember 2026"
         monthYear(unixSeconds, timeZone) {

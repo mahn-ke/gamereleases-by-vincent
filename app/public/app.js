@@ -220,3 +220,25 @@ document.addEventListener('click', (event) => {
 
 // One-off notices (e.g. after generating a new calendar URL) drop their query, so a reload doesn't repeat them
 if (document.querySelector('[data-clear-query]') && location.search) history.replaceState(null, '', location.pathname);
+
+// Month arrows inside a section swap just that section's month, so the page doesn't reload or jump
+document.addEventListener('click', async (event) => {
+    const arrow = event.target.closest('.months[id] a.month-arrow');
+    if (!arrow || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const section = arrow.closest('.months[id]');
+    const url = new URL(arrow.href, location.href);
+    url.hash = '';
+    event.preventDefault();
+    try {
+        const response = await fetch(url, { headers: { Accept: 'text/html' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const replacement = page.getElementById(section.id);
+        if (!replacement) throw new Error('Section missing');
+        section.replaceWith(document.importNode(replacement, true));
+        history.replaceState(null, '', url);
+    } catch (error) {
+        console.error('Switching the month failed', error);
+        location.href = arrow.href;
+    }
+});

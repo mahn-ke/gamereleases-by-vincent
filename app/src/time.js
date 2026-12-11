@@ -125,3 +125,13 @@ export function shortDayLabel(day) {
     const suffix = n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th';
     return `${shortDay.format(date)}${suffix}`;
 }
+
+// First day of a tentative release's period ("Q4 2026" -> 2026-10-01), from its anchor day (the period's end)
+export function estimateStart(precision, day) {
+    const year = day.slice(0, 4);
+    const month = Number(day.slice(5, 7));
+    if (precision === 'month') return `${day.slice(0, 7)}-01`;
+    if (precision === 'quarter') return `${year}-${String((Math.ceil(month / 3) - 1) * 3 + 1).padStart(2, '0')}-01`;
+    if (precision === 'year') return `${year}-01-01`;
+    return day;
+}

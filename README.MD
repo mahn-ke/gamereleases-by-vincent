@@ -26,6 +26,10 @@ Every user has a profile at `/u/<username>` with their avatar (initials of the u
 
 `DEFAULT_FOLLOWS` (`follower:followee`, comma-separated) makes one user follow another by default; the deployed instance sets `daniel:vimaster`. A pair is applied at startup and after every login as soon as both users exist, so it works whether either has signed in before or not. It is applied once, so unfollowing sticks.
 
+## Card and month views
+
+Profile sections and the discovery pages (Calendar, Hot, event pages) switch between cards and month calendars with the toggle left of a section's count (on Calendar: in the top bar). The choice is saved separately for profiles and for discovery pages: in the account when signed in, otherwise in a cookie; `?layout=grid|month` shows another view once. Month calendars show one month at a time with six Monday-first weeks and fixed-height days (three games plus "+N more"), so nothing shifts between months; the ← → arrows next to the month name jump to the previous or next month with games and swap only that section. Games announced only for a month, quarter or year sit on the first day of their period with a dashed outline (see the legend); games without a date are listed below.
+
 ## Languages
 
 The site and mails come in English (US) and German. Signed-in users get the language chosen in their SSO account (Keycloak's account console → language; the `locale` claim of the `profile` scope), read on every login and SSO refresh. Users who never chose one get `DEFAULT_USER_LOCALE` (`de` on the deployed instance, `en` otherwise); signed-out visitors always get English. Mails use the recipient's language. Texts live in `app/src/i18n.js`.

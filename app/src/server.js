@@ -7,7 +7,7 @@ import { buildCalendar } from './ics.js';
 import { unsubscribeToken } from './unsubscribe.js';
 import { translator } from './i18n.js';
 import { isShowcase } from './events.js';
-import { addDays, dayInZone, isDay } from './time.js';
+import { addDays, dayInZone, estimateStart, isDay } from './time.js';
 import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage } from './views.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -16,6 +16,8 @@ const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const CALENDAR_DAYS = 14;
 const EVENT_LOOKBACK_DAYS = 400;
 const RECENT_EVENT_DAYS = 7;
+const VIEWS = new Set(['grid', 'month']);
+const VIEW_COOKIE_SECONDS = 365 * 24 * 60 * 60;
 
 // Google Calendar subscribes to public feeds via ?cid=; it takes the webcal:// form of the URL
 export function googleCalendarUrl(icsUrl) {
@@ -99,7 +101,15 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         const allPlatforms = store.allPlatforms();
         const filterOverride = Object.hasOwn(req.query, 'platform') || req.query.filtered === '1';
         const platforms = filterOverride ? platformsFrom(req.query.platform) : store.platformPreferences(req.user?.id, allPlatforms);
+        const cookies = parseCookies(req.headers.cookie);
+        const viewOf = scope => {
+            const saved = req.user ? req.user[`view_${scope}`] : cookies[`gr_view_${scope}`];
+            return VIEWS.has(saved) ? saved : 'grid';
+        };
+        // ?layout= shows another view once without changing the saved preference
+        const override = VIEWS.has(req.query.layout) ? req.query.layout : null;
         return {
+            views: { profile: viewOf('profile'), discovery: override ?? viewOf('discovery') },
             t: translatorFor(req.user),
             user: req.user,
             friendsByGame: store.friendsByGame(req.user?.id ?? null),
@@ -107,6 +117,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             today,
             from: today,
             path: req.originalUrl,
+            query: req.query,
             basePath: req.path,
             platforms,
             filterOverride,
@@ -158,9 +169,30 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     app.get('/', (req, res) => {
         const ctx = context(req, { view: 'calendar' });
         if (isDay(req.query.from)) ctx.from = req.query.from;
+        if (ctx.views.discovery === 'month') {
+            // The whole month around the chosen day
+            const first = `${ctx.from.slice(0, 7)}-01`;
+            const last = addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1);
+            // Estimates are stored on their period's end but shown on its first day, so look up to a year ahead
+            const releases = store.releasesBetween(first, addDays(first, 366), { userId: req.user?.id ?? null, platforms: ctx.platforms })
+                .filter(game => (game.precision ?? 'day') === 'day' ? game.day <= last : estimateStart(game.precision, game.day).slice(0, 7) === first.slice(0, 7));
+            return res.send(calendarPage(ctx, releases, { month: first }));
+        }
         const days = Math.min(62, Math.max(1, Number.parseInt(req.query.days, 10) || CALENDAR_DAYS));
         const releases = store.releasesBetween(ctx.from, addDays(ctx.from, days - 1), { userId: req.user?.id ?? null, platforms: ctx.platforms });
         res.send(calendarPage(ctx, releases, { days, showAll: req.query.all === '1' }));
+    });
+
+    // Card or month view, saved per account (or in a cookie when signed out), separately for
+    // profiles and for discovery pages (Calendar, Hot, events)
+    app.post('/view', (req, res) => {
+        const scope = req.body?.scope;
+        const view = req.body?.view;
+        if (!['profile', 'discovery'].includes(scope) || !VIEWS.has(view)) return res.status(400).type('text').send('Unknown view');
+        if (req.user) store.setViewPreference(req.user.id, scope, view);
+        else res.cookie(`gr_view_${scope}`, view, { httpOnly: true, secure: secureCookies, sameSite: 'lax', path: '/', maxAge: VIEW_COOKIE_SECONDS * 1000 });
+        const back = safeReturnPath(req.body?.return).replace(/([?&])layout=[^&]*&?/, '$1').replace(/[?&]$/, '');
+        res.redirect(303, back || '/');
     });
 
     app.get('/hot', (req, res) => {

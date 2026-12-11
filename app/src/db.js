@@ -147,6 +147,9 @@ export function openDatabase(dataDir) {
     addColumn('sessions', 'admin_until', 'integer not null default 0');
     // en or de from the SSO account; null means the configured default
     addColumn('users', 'locale', 'text');
+    // 'grid' (cards) or 'month' (calendar months), separately for profiles and discovery pages
+    addColumn('users', 'view_profile', 'text');
+    addColumn('users', 'view_discovery', 'text');
     return new Store(db);
 }
 
@@ -216,6 +219,12 @@ export class Store {
 
     getUserByUsername(username) {
         return this.db.prepare('select * from users where username = ?').get(username) ?? null;
+    }
+
+    setViewPreference(userId, scope, view) {
+        const column = { profile: 'view_profile', discovery: 'view_discovery' }[scope];
+        if (!column || !['grid', 'month'].includes(view)) throw new Error('Unknown view preference');
+        this.db.prepare(`update users set ${column} = ? where id = ?`).run(view, userId);
     }
 
     setEmailNotifications(userId, enabled) {

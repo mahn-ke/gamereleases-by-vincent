@@ -84,7 +84,7 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     const bobPage = await (await ctx.request('/u/bob', { cookie: alice })).text();
     assert.match(bobPage, /<h1>bob<\/h1>/);
     assert.match(bobPage, /class="avatar hue-\d large"[^>]*>B</);
-    assert.match(bobPage, /<h2>Followed by bob<small class="count">1 game/);
+    assert.match(bobPage, /<h2>Followed by bob<form method="post" action="\/view" class="view-toggle">.*?<\/form><small class="count">1 game/s);
     assert.doesNotMatch(bobPage, /Followed by you and/, 'nothing shared yet');
     assert.match(bobPage, /Warhammer Survivors/);
     assert.doesNotMatch(bobPage, /Ova Magica/, "only bob's games");
@@ -108,14 +108,14 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     assert.equal((await ctx.request('/u/nobody', { cookie: alice })).status, 404);
 
     let own = await (await ctx.request('/u/alice', { cookie: alice })).text();
-    assert.match(own, /Tracked by friends<\/h2>\s*<p class="empty">No games in common with anyone you follow yet\./);
+    assert.match(own, /Tracked by friends<form.*?<\/form><\/h2>\s*<p class="empty">No games in common with anyone you follow yet\./s);
     ctx.store.setReminder(ctx.alice.id, 2, true);
     own = await (await ctx.request('/u/alice', { cookie: alice })).text();
-    assert.match(own, /Tracked by friends<\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*bob.*Warhammer Survivors.*<h2>Tracked games<small class="count">2 games/s);
+    assert.match(own, /Tracked by friends<form.*?<\/form><\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*bob.*Warhammer Survivors.*<h2>Tracked games<form.*?<\/form><small class="count">2 games/s);
     assert.match(own, />Subscribe using Google Calendar</);
     assert.match(own, />Copy calendar URL</);
     assert.doesNotMatch(own, /Other calendar app|webcal:\/\/gamereleases/);
-    assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Followed by you and bob<\/h2>.*Warhammer Survivors/s);
+    assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Followed by you and bob<form.*?<\/form><\/h2>.*Warhammer Survivors/s);
     const token = ctx.store.getUserByUsername('alice').ics_token;
     assert.match(own, new RegExp(`calendar\\.google\\.com/calendar/r\\?cid=webcal%3A%2F%2Fgamereleases\\.example\\.test%2Falice%2F${token}\\.ics`));
     assert.match(own, new RegExp(`data-copy-value="https://gamereleases\\.example\\.test/alice/${token}\\.ics"`));
@@ -281,4 +281,66 @@ test('"Tracked by friends" only lists games that are still to come', async (t) =
     assert.match(friends, /Ova Magica/);
     assert.doesNotMatch(friends, /Old Shared Hit/);
     assert.match(page.slice(page.indexOf('<h2>Released games')), /Old Shared Hit/);
+});
+
+test('card or month view is saved separately for profiles and discovery pages', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    ctx.store.setReminder(ctx.alice.id, 1, true);
+    ctx.store.setReminder(ctx.alice.id, 5, true);
+    const alice = ctx.session(ctx.alice);
+    const setView = (scope, view, cookie, back = '/u/alice') => ctx.request('/view', { cookie, method: 'POST', form: `scope=${scope}&view=${view}&return=${encodeURIComponent(back)}` });
+
+    assert.equal((await setView('profile', 'sideways', alice)).status, 400);
+    const saved = await setView('profile', 'month', alice);
+    assert.equal(saved.status, 303);
+    assert.equal(saved.headers.get('location'), '/u/alice');
+    assert.equal(ctx.store.getUserByUsername('alice').view_profile, 'month');
+    assert.equal(ctx.store.getUserByUsername('alice').view_discovery, null, 'discovery keeps its own setting');
+
+    const profile = await (await ctx.request('/u/alice', { cookie: alice })).text();
+    assert.match(profile, /<div class="months" id="months-tracked">.*<h3 class="month-title">November 2026<\/h3>.*class="mini-name"[^>]*>Ova Magica</s);
+    assert.match(profile, /<span class="month-day">1<\/span>\s*<div class="mini-game estimate" title="Tentative release date: Est\. Nov 2026">.*?Starfall Saga/s, 'estimates sit on the first day of their period');
+    assert.match(profile, /value="month" class="active" aria-pressed="true"/);
+    const calendar = await (await ctx.request('/?from=2026-11-14', { cookie: alice })).text();
+    assert.doesNotMatch(calendar, /class="months"/, 'the calendar still shows cards');
+
+    await setView('discovery', 'month', alice, '/?from=2026-11-14');
+    const month = await (await ctx.request('/?from=2026-11-14', { cookie: alice })).text();
+    assert.match(month, /<h3 class="month-title">November 2026<\/h3>/);
+    assert.match(month, /<span class="month-day">14<\/span>.*Ova Magica/s);
+    assert.match(month, /<div class="month-head"><h3 class="month-title">November 2026<\/h3><span class="month-legend">.*?<\/span><\/span><nav class="month-nav"><a class="month-arrow" href="\/\?from=2026-10-01"[^>]*>←<\/a><a class="month-arrow" href="\/\?from=2026-12-01"[^>]*>→<\/a><\/nav>/);
+    assert.doesNotMatch(await (await ctx.request('/?from=2026-11-14&layout=grid', { cookie: alice })).text(), /class="months"/, 'one-off override');
+
+    // Signed out: a cookie remembers it
+    const anonymous = await setView('discovery', 'month', null, '/hot');
+    assert.match(anonymous.headers.get('set-cookie'), /gr_view_discovery=month/);
+});
+
+test('month view shows one month per section with paging between months that have games', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    ctx.store.upsertGames([{ id: 80, name: 'January Thing', hypes: 0, releases: [{ day: '2027-01-20', platform: 'PC' }] }]);
+    for (const id of [1, 80]) ctx.store.setReminder(ctx.alice.id, id, true);
+    ctx.store.setViewPreference(ctx.alice.id, 'profile', 'month');
+    const cookie = ctx.session(ctx.alice);
+    const tracked = page => page.slice(page.indexOf('<h2>Tracked games'));
+    const first = tracked(await (await ctx.request('/u/alice', { cookie })).text());
+    assert.match(first, /November 2026/);
+    assert.doesNotMatch(first, /January Thing/, 'one month at a time');
+    assert.match(first, /<span class="month-arrow inactive" aria-hidden="true">←<\/span><a class="month-arrow" href="\/u\/alice\?m_tracked=2027-01#months-tracked"[^>]*>→<\/a>/);
+    const second = tracked(await (await ctx.request('/u/alice?m_tracked=2027-01', { cookie })).text());
+    assert.match(second, /January Thing/);
+    assert.match(second, /<a class="month-arrow" href="\/u\/alice\?m_tracked=2026-11#months-tracked"[^>]*>←<\/a><span class="month-arrow inactive" aria-hidden="true">→<\/span>/);
+});
+
+test('month grids always have six weeks', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const cookie = ctx.session(ctx.alice);
+    ctx.store.setViewPreference(ctx.alice.id, 'discovery', 'month');
+    for (const from of ['2026-02-01', '2026-08-01', '2026-11-01']) {
+        const page = await (await ctx.request(`/?from=${from}`, { cookie })).text();
+        assert.equal(page.match(/class="month-cell[ "]/g).length, 42, from);
+    }
 });

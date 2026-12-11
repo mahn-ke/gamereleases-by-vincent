@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { html, raw, toString } from './html.js';
 import { coverUrl } from './igdb.js';
-import { addDays, dayInZone } from './time.js';
+import { addDays, dayInZone, estimateStart } from './time.js';
 import { eventState } from './events.js';
 
 const icon = {
@@ -20,6 +20,8 @@ const icon = {
     link: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l.03-.03a1 1 0 0 1 1.4 1.4 2 2 0 0 0 0 2.83l-.01-.01a2 2 0 0 0 2.83 0l3.53-3.54a2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0l-.7.7a1 1 0 1 1-1.42-1.4l.71-.72a4 4 0 0 1 5.66 5.66l-3.54 3.54a4 4 0 0 1-5.66 0 4 4 0 0 1 0-5.66Zm2.8-2.8a1 1 0 0 1 0 1.4 1 1 0 0 1-1.4-1.4 2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0L5.64 11.3a2 2 0 0 0 0 2.83 2 2 0 0 0 2.83 0l.7-.7a1 1 0 0 1 1.42 1.4l-.71.72a4 4 0 0 1-5.66-5.66l3.54-3.54a4 4 0 0 1 5.66 0 4 4 0 0 1 0 5.66Z"/></svg>'),
     chevron: raw('<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z"/></svg>'),
     refresh: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4Z"/></svg>'),
+    cards: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3Zm10 0h8v8h-8ZM3 13h8v8H3Zm10 0h8v8h-8Z"/></svg>'),
+    month: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2ZM5 9h3v3H5Zm5 0h4v3h-4Zm6 0h3v3h-3ZM5 14h3v3H5Zm5 0h4v3h-4Zm6 0h3v3h-3Z"/></svg>'),
     live: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>'),
     user: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5Z"/></svg>'),
 };
@@ -125,6 +127,124 @@ function grid(games, ctx, options = {}) {
     return html`<div class="grid">${games.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay, numbered: options.numbered }))}</div>`;
 }
 
+// Card/month switch; `scope` is 'profile' or 'discovery', each saved separately
+function viewToggle(ctx, scope) {
+    const { t } = ctx;
+    const current = ctx.views?.[scope] ?? 'grid';
+    const option = (view, label, iconSvg) => html`<button type="submit" name="view" value="${view}" class="${current === view ? 'active' : ''}" aria-pressed="${current === view ? 'true' : 'false'}" title="${label}" aria-label="${label}">${iconSvg}</button>`;
+    return html`<form method="post" action="/view" class="view-toggle">
+        <input type="hidden" name="scope" value="${scope}">
+        <input type="hidden" name="return" value="${ctx.path}">
+        ${option('grid', t('viewGrid'), icon.cards)}${option('month', t('viewMonth'), icon.month)}
+    </form>`;
+}
+
+// Cards or month calendars, depending on the scope's saved view
+function gamesView(games, ctx, scope, options = {}) {
+    return ctx.views?.[scope] === 'month' ? monthCalendar(games, ctx, options) : grid(games, ctx, options);
+}
+
+// Cells have a fixed height, so every month (and every page of a section) is equally tall
+const MONTH_CELL_LIMIT = 3;
+
+function miniGame(game, ctx) {
+    const cover = coverUrl(game.cover_image_id, 't_cover_small');
+    const label = game.reminded ? ctx.t('removeReminderFor', game.name) : ctx.t('remindMeAbout', game.name);
+    const bellControl = ctx.user
+        ? html`<button type="button" class="bell mini${game.reminded ? ' on' : ''}" data-game="${game.id}" aria-pressed="${game.reminded ? 'true' : 'false'}" title="${label}" aria-label="${label}">${icon.bell}</button>`
+        : html`<a class="bell mini" href="/login${query({ return: ctx.path })}" title="${ctx.t('logInToRemind')}" aria-label="${label}">${icon.bell}</a>`;
+    const estimate = game.day && (game.precision ?? 'day') !== 'day' ? ctx.t.estimateLabel(game.precision, game.day, { withYear: true }) : null;
+    return html`<div class="mini-game${estimate ? ' estimate' : ''}"${estimate ? html` title="${ctx.t('tentativeDate')}: ${estimate}"` : ''}>
+        <a class="mini-cover" href="${game.url || '#'}" target="_blank" rel="noopener">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
+        <a class="mini-name" href="${game.url || '#'}" target="_blank" rel="noopener" title="${estimate ? `${game.name} (${estimate})` : game.name}">${game.name}</a>
+        ${bellControl}
+    </div>`;
+}
+
+// Month grids (Monday first) with each game on its release day. Estimated dates (month,
+// quarter, year) are listed under their month, games without a date after all months.
+// `month` forces one month even when empty; `descending` lists the newest month first;
+// `dayLink(day)` links "+N more" on busy days.
+// With `pageKey`, only one month is shown at a time, with links to the previous and next month
+// that has games; the month is kept in the URL as ?m_<pageKey>=YYYY-MM, so each section pages on its own.
+function monthCalendar(games, ctx, { month = null, descending = false, dayLink = null, pageKey = null, previousNext = null } = {}) {
+    const { t } = ctx;
+    const byMonth = new Map();
+    const undated = [];
+    for (const game of games) {
+        if (!game.day) { undated.push(game); continue; }
+        // Estimates sit on the first day of their period: "Q4 2026" on October 1st
+        const estimate = (game.precision ?? 'day') !== 'day';
+        const day = estimate ? estimateStart(game.precision, game.day) : game.day;
+        const key = day.slice(0, 7);
+        if (!byMonth.has(key)) byMonth.set(key, { days: new Map() });
+        const days = byMonth.get(key).days;
+        if (!days.has(day)) days.set(day, []);
+        days.get(day).push(game);
+    }
+    // Exact dates before estimates within a day
+    for (const { days } of byMonth.values()) for (const list of days.values()) list.sort((a, b) => ((a.precision ?? 'day') !== 'day') - ((b.precision ?? 'day') !== 'day'));
+    if (month && !byMonth.has(month.slice(0, 7))) byMonth.set(month.slice(0, 7), { days: new Map() });
+    const keys = [...byMonth.keys()].sort();
+    if (descending) keys.reverse();
+    let shown = keys;
+    let arrows = previousNext;
+    if (pageKey && keys.length) {
+        const param = `m_${pageKey}`;
+        const index = Math.max(0, keys.indexOf(ctx.query?.[param]));
+        shown = [keys[index]];
+        const link = key => {
+            const params = new URLSearchParams();
+            for (const [name, value] of Object.entries(ctx.query ?? {})) for (const item of [].concat(value)) if (name !== param) params.append(name, item);
+            params.set(param, key);
+            return `${ctx.basePath}?${params}#months-${pageKey}`;
+        };
+        if (keys.length > 1) arrows = { previous: keys[index - 1] && link(keys[index - 1]), next: keys[index + 1] && link(keys[index + 1]) };
+    }
+    const label = key => t.monthYear(Date.parse(`${key}-01T12:00:00Z`) / 1000, 'UTC');
+    // Arrows only, right of the month's name; a missing neighbour leaves its arrow inactive
+    const arrow = (href, text, name) => href
+        ? html`<a class="month-arrow" href="${href}" aria-label="${name}" title="${name}">${text}</a>`
+        : html`<span class="month-arrow inactive" aria-hidden="true">${text}</span>`;
+    const navigation = arrows ? html`<nav class="month-nav">${arrow(arrows.previous, '←', t('previousMonth'))}${arrow(arrows.next, '→', t('nextMonth'))}</nav>` : '';
+    const legend = html`<span class="month-legend"><span class="legend-item">${t('legendConfirmed')}</span><span class="legend-item estimate">${t('legendEstimate')}</span></span>`;
+    const weekdays = [...Array(7)].map((_, i) => t.weekdayShort(addDays('2024-01-01', i)));
+    const monthGrid = key => {
+        const { days } = byMonth.get(key);
+        const first = `${key}-01`;
+        const offset = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7;
+        const length = Number(addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1).slice(8, 10));
+        const cells = [];
+        for (let i = 0; i < offset; i++) cells.push(html`<div class="month-cell blank"></div>`);
+        for (let d = 1; d <= length; d++) {
+            const day = `${key}-${String(d).padStart(2, '0')}`;
+            const list = days.get(day) ?? [];
+            const more = list.length - MONTH_CELL_LIMIT;
+            // "+N more" opens the day as cards; for estimates (e.g. hundreds of "2027" games on January 1st)
+            // it opens their period's list instead
+            const hidden = list.slice(MONTH_CELL_LIMIT);
+            const firstEstimate = hidden.find(game => (game.precision ?? 'day') !== 'day');
+            const moreHref = !dayLink ? null : hidden.some(game => (game.precision ?? 'day') === 'day') || !firstEstimate ? dayLink(day) : dayLink(firstEstimate.day, true);
+            cells.push(html`<div class="month-cell${day === ctx.today ? ' today' : ''}${list.length ? '' : ' no-games'}">
+                <span class="month-day">${d}</span>
+                ${list.slice(0, MONTH_CELL_LIMIT).map(game => miniGame(game, ctx))}
+                ${more > 0 ? (moreHref ? html`<a class="month-more" href="${moreHref}">${t('moreOnDay', more)}</a>` : html`<span class="month-more">${t('moreOnDay', more)}</span>`) : ''}
+            </div>`);
+        }
+
+        // Always six weeks: a 31-day month starting on a Saturday or Sunday needs six rows (Monday first),
+        // and a fixed height keeps the page from jumping between months
+        while (cells.length < 42) cells.push(html`<div class="month-cell blank"></div>`);
+        return html`<div class="month">
+            <div class="month-head"><h3 class="month-title">${label(key)}</h3>${legend}${navigation}</div>
+            <div class="month-grid">${weekdays.map(w => html`<div class="month-weekday">${w}</div>`)}${cells}</div>
+        </div>`;
+    };
+    return html`<div class="months"${pageKey ? html` id="months-${pageKey}"` : ''}>${shown.map(monthGrid)}
+        ${undated.length ? html`<div class="month-tentative undated"><span class="chip">${t('noDateYet')}</span>${undated.map(game => html`<span class="tentative-item">${miniGame(game, ctx)}</span>`)}</div>` : ''}
+    </div>`;
+}
+
 // The calendar entry doubles as the platform filter: its label opens the calendar, its arrow
 // expands the platform checkboxes (saved for signed-in users, kept in the URL otherwise)
 function calendarNav(ctx) {
@@ -176,6 +296,7 @@ function topbar(ctx) {
             <input type="date" name="from" value="${ctx.from}" aria-label="${t('jumpToDate')}"></label>
             ${ctx.from !== ctx.today ? html`<a class="today" href="/${query(filterQuery(ctx))}">${t('today')}</a>` : ''}
         </form>` : html`<div class="title">${ctx.topTitle ?? ctx.title}</div>`}
+        ${ctx.view === 'calendar' ? viewToggle(ctx, 'discovery') : ''}
     </header>`;
 }
 
@@ -212,8 +333,17 @@ function tentativeGroup(day, precision, games, ctx, { showAll }) {
     </div>`;
 }
 
-export function calendarPage(ctx, releases, { days, showAll = false }) {
+export function calendarPage(ctx, releases, { days, showAll = false, month = null }) {
     const { t } = ctx;
+    if (month) {
+        const previous = `${addDays(month, -1).slice(0, 7)}-01`;
+        const next = `${addDays(month, 31).slice(0, 7)}-01`;
+        return layout(ctx, monthCalendar(releases, ctx, {
+            month,
+            dayLink: (day, estimates = false) => `/${query({ from: day, days: 1, all: estimates ? 1 : null, layout: 'grid', ...filterQuery(ctx) })}`,
+            previousNext: { previous: `/${query({ from: previous, ...filterQuery(ctx) })}`, next: `/${query({ from: next, ...filterQuery(ctx) })}` },
+        }));
+    }
     const byDay = new Map();
     for (const game of releases) {
         if (!byDay.has(game.day)) byDay.set(game.day, { exact: [], tentative: new Map() });
@@ -243,7 +373,7 @@ export function calendarPage(ctx, releases, { days, showAll = false }) {
 export function hotPage(ctx, releases) {
     const { t } = ctx;
     const content = releases.length
-        ? html`<section class="day"><h2><span>${t('mostAnticipated')}</span><small class="count">${t('nextN', releases.length)}</small></h2>${grid(releases, ctx, { showDay: true })}</section>`
+        ? html`<section class="day"><h2><span>${t('mostAnticipated')}</span>${viewToggle(ctx, 'discovery')}<small class="count">${t('nextN', releases.length)}</small></h2>${gamesView(releases, ctx, 'discovery', { showDay: true, pageKey: 'hot' })}</section>`
         : html`<p class="empty">${t('nothingUpcoming')}${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>`;
     return layout(ctx, content);
 }
@@ -363,13 +493,13 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
     const released = releasedGames(games);
     // Own profile: only once you follow someone; someone else's: only when you share games
     const sharedSection = own && following.length
-        ? html`<section class="profile-section"><h2>${t('followedByFriends')}</h2>
+        ? html`<section class="profile-section"><h2>${t('followedByFriends')}${viewToggle(ctx, 'profile')}</h2>
             ${withShared.length
-                ? withShared.map(({ person, games: both }) => html`<div class="day"><h3>${personLink(person)}<small class="count">${t('gameCount', both.length)}</small></h3>${grid(both, ctx, { showDay: true })}</div>`)
+                ? withShared.map(({ person, games: both }) => html`<div class="day"><h3>${personLink(person)}<small class="count">${t('gameCount', both.length)}</small></h3>${gamesView(both, ctx, 'profile', { showDay: true, pageKey: `friend-${person.username}` })}</div>`)
                 : html`<p class="empty">${t('noSharedGames')}</p>`}
         </section>`
         : !own && withShared.length
-            ? html`<section class="profile-section"><h2>${t('followedByYouAnd', name)}</h2>${grid(withShared[0].games, ctx, { showDay: true })}</section>`
+            ? html`<section class="profile-section"><h2>${t('followedByYouAnd', name)}${viewToggle(ctx, 'profile')}</h2>${gamesView(withShared[0].games, ctx, 'profile', { showDay: true, pageKey: 'shared' })}</section>`
             : '';
     const content = html`${calendarRegenerated ? html`<p class="callout success" data-clear-query>
             ${icon.check}<span>${t('newAddressDone')} <a href="${icsUrl}" data-copy-value="${icsUrl}" data-copied-label="${t('calendarLinkCopied')}" data-failed-label="${t('copyFailed')}">${t('copyNewUrl')}</a> <span class="copied" role="status" aria-live="polite"></span></span>
@@ -410,11 +540,11 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
         ${following.length ? html`<section class="following"><h2>${t(own ? 'followsOwn' : 'followsOther')}</h2><div class="chips">${following.map(person =>
             html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.username}</span></a>`)}</div></section>` : ''}
         ${sharedSection}
-        <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}<small class="count">${t('gameCount', upcoming.length)}</small></h2>
-            ${upcoming.length ? grid(upcoming, ctx, { showDay: true }) : html`<p class="empty">${!games.length && own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t(released.length ? 'noUpcomingGames' : 'noGamesOther')}</p>`}
+        <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}${viewToggle(ctx, 'profile')}<small class="count">${t('gameCount', upcoming.length)}</small></h2>
+            ${upcoming.length ? gamesView(upcoming, ctx, 'profile', { showDay: true, pageKey: 'tracked' }) : html`<p class="empty">${!games.length && own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t(released.length ? 'noUpcomingGames' : 'noGamesOther')}</p>`}
         </section>
-        ${released.length ? html`<section class="profile-section"><h2>${t('releasedGames')}<small class="count">${t('gameCount', released.length)}</small></h2>
-            ${grid(released, ctx, { showDay: true })}
+        ${released.length ? html`<section class="profile-section"><h2>${t('releasedGames')}${viewToggle(ctx, 'profile')}<small class="count">${t('gameCount', released.length)}</small></h2>
+            ${gamesView(released, ctx, 'profile', { showDay: true, descending: true, pageKey: 'released' })}
         </section>` : ''}`;
     return layout(ctx, content);
 }
@@ -478,7 +608,7 @@ export function eventPage(ctx, event, games, { nowUnix }) {
             </div>
         </section>
         ${games.length
-            ? html`<section class="day"><h2><span>${t('shownInOrder')}</span><small class="count">${t('gameCount', games.length)}</small></h2>${grid(games, ctx, { showDay: true, numbered: true })}</section>`
+            ? html`<section class="day"><h2><span>${t('shownInOrder')}</span>${viewToggle(ctx, 'discovery')}<small class="count">${t('gameCount', games.length)}</small></h2>${gamesView(games, ctx, 'discovery', { showDay: true, numbered: true, pageKey: 'event' })}</section>`
             : html`<p class="empty">${state === 'upcoming' ? t('noGamesAnnounced') : t('igdbListsNone')}</p>`}`;
     return layout(ctx, content);
 }

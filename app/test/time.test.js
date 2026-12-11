@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, dayInZone, dayLabel, isDay, nextMidnightInZone, shortDayLabel, startOfDayInZone } from '../src/time.js';
+import { addDays, dayInZone, dayLabel, estimateStart, isDay, nextMidnightInZone, shortDayLabel, startOfDayInZone } from '../src/time.js';
 
 const TZ = 'Europe/Berlin';
 
@@ -36,4 +36,12 @@ test('day helpers', () => {
     assert.equal(shortDayLabel('2026-11-01'), 'Nov 1st');
     assert.equal(shortDayLabel('2026-11-12'), 'Nov 12th');
     assert.equal(shortDayLabel('2026-11-22'), 'Nov 22nd');
+});
+
+test('estimates start on the first day of their period', () => {
+    assert.equal(estimateStart('month', '2026-11-30'), '2026-11-01');
+    assert.equal(estimateStart('quarter', '2026-12-31'), '2026-10-01');
+    assert.equal(estimateStart('quarter', '2027-03-31'), '2027-01-01');
+    assert.equal(estimateStart('year', '2028-12-31'), '2028-01-01');
+    assert.equal(estimateStart('day', '2026-11-14'), '2026-11-14');
 });
