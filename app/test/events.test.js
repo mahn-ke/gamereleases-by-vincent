@@ -132,3 +132,16 @@ test('event sync skips everything but showcases', async () => {
     assert.equal(store.getEvent('tgs'), null);
     assert.ok(store.getEvent('nd'));
 });
+
+test('upcoming events count down in Berlin days', async () => {
+    const { eventsPage } = await import('../src/views.js');
+    const { translator } = await import('../src/i18n.js');
+    const now = Math.floor(Date.parse('2026-12-11T12:00:00Z') / 1000);
+    const event = (id, start) => ({ id, slug: `e${id}`, name: `Xbox ${id}`, start_time: start, end_time: start + 3600, game_count: 0 });
+    const events = [event(1, now + 3 * 3600), event(2, now + 86400), event(3, now + 5 * 86400), event(4, Math.floor(Date.parse('2027-01-05T18:00:00Z') / 1000))];
+    const ctx = { t: translator('en'), user: null, view: 'events', platforms: [], allPlatforms: [], path: '/events', basePath: '/events', today: '2026-12-11', showFilters: false };
+    const page = eventsPage(ctx, events, { nowUnix: now, configured: true, synced: true });
+    for (const text of ['>Today<', '>Tomorrow<', '>In 5 days<', '>December 2026<', '>January 2027<']) assert.ok(page.includes(text), text);
+    const de = eventsPage({ ...ctx, t: translator('de') }, events, { nowUnix: now, configured: true, synced: true });
+    for (const text of ['>Heute<', '>Morgen<', '>In 5 Tagen<', '>Dezember 2026<', '>Januar 2027<']) assert.ok(de.includes(text), text);
+});

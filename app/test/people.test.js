@@ -7,6 +7,8 @@ import { seededStore, testConfig } from './helpers.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
 const ORIGIN = 'https://gamereleases.example.test';
+// The fixtures' releases are in November and December 2026; pin "today" so the tests don't age
+const NOW = new Date('2026-11-10T12:00:00Z');
 
 test('DEFAULT_FOLLOWS parses follower:followee pairs', () => {
     assert.deepEqual(parseDefaultFollows(' Daniel:vimaster , a:b'), [['daniel', 'vimaster'], ['a', 'b']]);
@@ -51,11 +53,11 @@ test('Google Calendar subscribes to the webcal form of the feed', () => {
 async function startServer() {
     const { store, alice, bob } = seededStore();
     store.setMeta('last_sync', new Date().toISOString());
-    const app = createApp({ config: testConfig(), store, igdb: { configured: false }, auth: { configured: false }, log: quiet });
+    const app = createApp({ config: testConfig(), store, igdb: { configured: false }, auth: { configured: false }, log: quiet, clock: () => NOW });
     const server = app.listen(0);
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}`;
-    const session = user => `gr_session=${store.createSession(user.id, null, 3600)}`;
+    const session = (user, adminUntil = 0) => `gr_session=${store.createSession(user.id, null, 3600, adminUntil)}`;
     const request = (path, { cookie, method = 'GET', form } = {}) => fetch(base + path, {
         method, redirect: 'manual',
         headers: { ...(cookie ? { cookie } : {}), ...(form ? { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' } : {}) },
@@ -100,10 +102,10 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     assert.equal((await ctx.request('/u/nobody', { cookie: alice })).status, 404);
 
     let own = await (await ctx.request('/u/alice', { cookie: alice })).text();
-    assert.match(own, /Followed by friends<\/h2>\s*<p class="empty">None of the people you follow/);
+    assert.match(own, /Tracked by friends<\/h2>\s*<p class="empty">No games in common with anyone you follow yet\./);
     ctx.store.setReminder(ctx.alice.id, 2, true);
     own = await (await ctx.request('/u/alice', { cookie: alice })).text();
-    assert.match(own, /Followed by friends<\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*Bob Example.*Warhammer Survivors.*<h2>Followed by you<small class="count">2 games/s);
+    assert.match(own, /Tracked by friends<\/h2>.*<h3><a class="person-heading" href="\/u\/bob">.*Bob Example.*Warhammer Survivors.*<h2>Tracked games<small class="count">2 games/s);
     assert.match(own, />Subscribe using Google Calendar</);
     assert.match(own, />Copy calendar URL</);
     assert.doesNotMatch(own, /Other calendar app|webcal:\/\/gamereleases/);
@@ -111,14 +113,18 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     const token = ctx.store.getUserByUsername('alice').ics_token;
     assert.match(own, new RegExp(`calendar\\.google\\.com/calendar/r\\?cid=webcal%3A%2F%2Fgamereleases\\.example\\.test%2Falice%2F${token}\\.ics`));
     assert.match(own, new RegExp(`data-copy-value="https://gamereleases\\.example\\.test/alice/${token}\\.ics"`));
-    assert.match(own, /Following<\/h2>.*Bob Example/s);
+    assert.match(own, /You follow<\/h2>.*Bob Example/s);
+    // Bob follows nobody: no "Tracked by friends" section; alice's list is "Follows" from his side
+    const bobOwn = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.bob) })).text();
+    assert.doesNotMatch(bobOwn, /Tracked by friends/);
+    assert.match(await (await ctx.request('/u/alice', { cookie: ctx.session(ctx.bob) })).text(), /<h2>Follows<\/h2>/);
     assert.match(own, /Ova Magica/);
 });
 
 test('events: list and ordered page with numbers and short times', async (t) => {
     const ctx = await startServer();
     t.after(() => ctx.server.close());
-    const start = Math.floor(Date.now() / 1000) - 3600;
+    const start = Math.floor(NOW.getTime() / 1000) - 3600;
     ctx.store.upsertEvent({ id: 9, name: 'The Game Awards 2026', slug: 'the-game-awards-2026', startTime: start, endTime: start + 7200 });
     ctx.store.setEventGames(9, [{ gameId: 2, videoId: 'tga2' }, { gameId: 1 }, { gameId: 999 }]);
 
@@ -126,6 +132,7 @@ test('events: list and ordered page with numbers and short times', async (t) => 
     assert.match(list, /href="\/events\/the-game-awards-2026"/);
     assert.match(list, /2 games/);
     assert.match(list, /Live now/);
+    assert.match(list, /<h2 class="event-month">[A-Z][a-z]+ \d{4}<\/h2>/);
     assert.doesNotMatch(list, /class="title right"/, 'no "Games" label in the top bar');
 
     const page = await (await ctx.request('/events/the-game-awards-2026')).text();
@@ -144,7 +151,7 @@ test('signed-in users get their SSO language, or the default; signed out is Engl
     const bob = await (await ctx.request('/hot', { cookie: ctx.session(ctx.bob) })).text();
     assert.match(bob, /<html lang="de">/);
     assert.match(bob, /<span>Kalender<\/span>/);
-    assert.match(bob, /<span>Leute<\/span>/);
+    assert.match(bob, /<span>Wesen<\/span>/);
     const alice = await (await ctx.request('/hot', { cookie: ctx.session(ctx.alice) })).text();
     assert.match(alice, /<html lang="en">/, 'no SSO language: the configured default (en in tests)');
     const anonymous = await (await ctx.request('/hot')).text();
@@ -183,4 +190,89 @@ test('unsubscribe links work without login, are deterministic and need the right
     // A changed address invalidates old links
     ctx.store.upsertUser({ sub: 'sub-alice', username: 'alice', email: 'new@example.test' });
     assert.equal((await ctx.request(path)).status, 404);
+});
+
+test('mail settings show on your own profile and, marked [ADMIN], to admins on anyone\'s', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const alice = ctx.session(ctx.alice);
+    const admin = ctx.session(ctx.bob, Math.floor(Date.now() / 1000) + 3600);
+
+    const own = await (await ctx.request('/u/alice', { cookie: alice })).text();
+    assert.match(own, /<h2>Reminders by email<\/h2>/);
+    assert.match(own, /<form method="post" action="\/u\/alice\/notifications" class="mail-form"[^>]*>/);
+    assert.match(own, /alice@example\.test/);
+    assert.doesNotMatch(own, /\[ADMIN\]/);
+
+    const other = await (await ctx.request('/u/bob', { cookie: alice })).text();
+    assert.doesNotMatch(other, /Reminders by email|bob@example\.test/, 'not on other people\'s profiles');
+    assert.equal((await ctx.request('/u/bob/notifications', { cookie: alice, method: 'POST', form: 'enabled=0' })).status, 403);
+
+    const asAdmin = await (await ctx.request('/u/alice', { cookie: admin })).text();
+    assert.match(asAdmin, /<h2>\[ADMIN\] Reminders by email<\/h2>/);
+    assert.match(asAdmin, /alice@example\.test/);
+    const off = await ctx.request('/u/alice/notifications', { cookie: admin, method: 'POST', form: 'enabled=0&return=%2Fu%2Falice' });
+    assert.equal(off.status, 303);
+    assert.equal(off.headers.get('location'), '/u/alice');
+    assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 0);
+
+    assert.equal((await ctx.request('/u/alice/notifications', { cookie: alice, method: 'POST', form: 'enabled=1' })).status, 303);
+    assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 1);
+});
+
+test('Keycloak admin link points at the user in the realm admin console', async () => {
+    const { Auth } = await import('../src/auth.js');
+    const auth = new Auth({ config: { ...testConfig(), oidc: { issuer: 'https://sso.example.test/realms/my.realm', clientId: 'c', clientSecret: 's' } }, store: null });
+    assert.equal(auth.adminUserUrl('abc-123'), 'https://sso.example.test/admin/my.realm/console/#/my.realm/users/abc-123/settings');
+});
+
+test('the mail toggle API saves without a reload, for yourself or as admin', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const base = `http://127.0.0.1:${ctx.server.address().port}`;
+    const post = (username, body, cookie, origin = ORIGIN) => fetch(`${base}/api/users/${username}/notifications`, {
+        method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(origin ? { origin } : {}) }, body: JSON.stringify(body),
+    });
+    const alice = ctx.session(ctx.alice);
+    assert.equal((await post('alice', { enabled: false })).status, 401);
+    assert.equal((await post('alice', { enabled: false }, alice, null)).status, 403, 'same-origin only');
+    assert.equal((await post('alice', { enabled: 'no' }, alice)).status, 400);
+    assert.equal((await post('bob', { enabled: false }, alice)).status, 403);
+    const off = await post('alice', { enabled: false }, alice);
+    assert.deepEqual(await off.json(), { username: 'alice', enabled: false });
+    assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 0);
+    const admin = ctx.session(ctx.bob, Math.floor(Date.now() / 1000) + 3600);
+    assert.equal((await post('alice', { enabled: true }, admin)).status, 200);
+    assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 1);
+    const page = await (await ctx.request('/u/alice', { cookie: alice })).text();
+    assert.match(page, /class="mail-form" data-api="\/api\/users\/alice\/notifications" data-error-label="Your email setting couldn&#39;t be saved\. Please try again\."/);
+});
+
+test('followers are listed in a modal on your own profile and for admins only', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    ctx.store.setFollow(ctx.alice.id, ctx.bob.id, true);
+    const bobOwn = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.bob) })).text();
+    assert.match(bobOwn, /<button type="button" class="linkish follower-link" data-open-dialog="followers-dialog">1 follower<\/button>/);
+    assert.match(bobOwn, /<dialog id="followers-dialog".*data-close-dialog.*Followers of Bob Example.*href="\/u\/alice".*Alice Example/s);
+
+    const asAlice = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.alice) })).text();
+    assert.match(asAlice, /@bob · 1 follower ·/);
+    assert.doesNotMatch(asAlice, /followers-dialog/);
+
+    const asAdmin = await (await ctx.request('/u/bob', { cookie: ctx.session(ctx.alice, Math.floor(Date.now() / 1000) + 3600) })).text();
+    assert.match(asAdmin, /followers-dialog/);
+});
+
+test('"Tracked by friends" only lists games that are still to come', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    ctx.store.upsertGames([{ id: 70, name: 'Old Shared Hit', hypes: 0, releases: [{ day: '2025-05-01', platform: 'PC' }] }]);
+    ctx.store.setFollow(ctx.alice.id, ctx.bob.id, true);
+    for (const user of [ctx.alice, ctx.bob]) for (const id of [1, 70]) ctx.store.setReminder(user.id, id, true);
+    const page = await (await ctx.request('/u/alice', { cookie: ctx.session(ctx.alice) })).text();
+    const friends = page.slice(page.indexOf('<h2>Tracked by friends'), page.indexOf('<h2>Tracked games'));
+    assert.match(friends, /Ova Magica/);
+    assert.doesNotMatch(friends, /Old Shared Hit/);
+    assert.match(page.slice(page.indexOf('<h2>Released games')), /Old Shared Hit/);
 });

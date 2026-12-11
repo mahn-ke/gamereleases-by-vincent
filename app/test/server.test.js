@@ -72,7 +72,11 @@ test('reminders require a session and a same-origin request', async (t) => {
     assert.match(page, /class="bell on" data-game="1"/);
     assert.doesNotMatch(page, /class="friends"/, 'alice follows nobody');
 
-    const reminders = await (await ctx.request('/reminders', { cookie })).text();
+    // The old reminders page now lands on the profile
+    const old = await ctx.request('/reminders', { cookie });
+    assert.equal(old.status, 302);
+    assert.equal(old.headers.get('location'), '/u/alice');
+    const reminders = await (await ctx.request('/u/alice', { cookie })).text();
     assert.match(reminders, /Ova Magica/);
     assert.match(reminders, /alice@example\.test/);
 
@@ -113,8 +117,15 @@ test('ICS feed is public with the secret, refreshes, and can be rotated', async 
     const newToken = ctx.store.getUserByUsername('alice').ics_token;
     assert.notEqual(newToken, token);
     assert.equal((await ctx.request(`/alice/${newToken}.ics`)).status, 200);
-    const reminders = await (await ctx.request('/reminders', { cookie })).text();
-    assert.ok(reminders.includes(`https://gamereleases.example.test/alice/${newToken}.ics`));
+    assert.equal(rotated.headers.get('location'), '/u/alice?calendar=new');
+    const profile = await (await ctx.request('/u/alice?calendar=new', { cookie })).text();
+    assert.match(profile, new RegExp(`class="callout success".*New calendar URL generated successfully! <a href="https://gamereleases\\.example\\.test/alice/${newToken}\\.ics" data-copy-value=[^>]*>Copy new URL\\.</a>`, 's'));
+    assert.doesNotMatch(await (await ctx.request('/u/alice', { cookie })).text(), /callout success/);
+    assert.doesNotMatch(await (await ctx.request('/u/bob?calendar=new', { cookie })).text(), /callout success/, 'only on your own profile');
+    assert.ok(profile.includes(`https://gamereleases.example.test/alice/${newToken}.ics`));
+    assert.match(profile, /data-open-dialog="regen-dialog"[^>]*>.*Generate new calendar URL/s);
+    assert.match(profile, /<dialog id="regen-dialog".*only needed if you shared your URL.*action="\/reminders\/ics\/regenerate"/s);
+    assert.match(profile, /you have to <strong>update every calendar that subscribed to the old URL to the new URL to see new games<\/strong>\./);
 });
 
 test('login redirects to the provider and the callback creates a session', async (t) => {
@@ -141,8 +152,10 @@ test('login redirects to the provider and the callback creates a session', async
     assert.equal(completedWith.href, 'https://gamereleases.example.test/auth/callback?code=abc&state=xyz');
     const cookie = callback.headers.get('set-cookie');
     assert.match(cookie, /gr_session=[\w-]+;.*HttpOnly.*Secure.*SameSite=Lax/i);
-    const page = await (await ctx.request('/reminders', { cookie: cookie.split(';')[0] })).text();
-    assert.match(page, /Calendar subscription/);
+    const own = await ctx.request('/reminders', { cookie: cookie.split(';')[0] });
+    assert.equal(own.status, 302);
+    const page = await (await ctx.request(own.headers.get('location'), { cookie: cookie.split(';')[0] })).text();
+    assert.match(page, /Subscribe using Google Calendar/);
 
     const logout = await ctx.request('/logout', { method: 'POST', cookie: cookie.split(';')[0], origin: ORIGIN });
     assert.equal(logout.status, 303);
@@ -213,7 +226,7 @@ test('reminders, ICS and mails treat tentative dates as tentative', async (t) =>
     ctx.store.setReminder(ctx.alice.id, 5, true);
     ctx.store.setReminder(ctx.alice.id, 1, true);
     const cookie = ctx.session(ctx.alice);
-    const reminders = await (await ctx.request('/reminders', { cookie })).text();
+    const reminders = await (await ctx.request('/u/alice', { cookie })).text();
     assert.match(reminders, /Est\. Nov 2026/);
 
     const token = ctx.store.getUserByUsername('alice').ics_token;
@@ -244,38 +257,40 @@ test('an old releases cache without precision is rebuilt', async () => {
     }
 });
 
-test('reminders page separates upcoming, undated and released games', async (t) => {
+test('profile lists upcoming games soonest first, then released games newest first', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-10T12:00:00Z') });
     const ctx = await startServer();
     t.after(() => ctx.server.close());
     ctx.store.upsertGames([{ id: 60, name: 'Long Released', hypes: 0, releases: [{ day: '2020-01-10', platform: 'PC' }] }]);
     for (const id of [1, 4, 60]) ctx.store.setReminder(ctx.alice.id, id, true);
-    const page = await (await ctx.request('/reminders', { cookie: ctx.session(ctx.alice) })).text();
-    const section = name => page.slice(page.indexOf(`<span>${name}</span>`), page.indexOf('</section>', page.indexOf(`<span>${name}</span>`)));
-    assert.match(section('Upcoming'), /Ova Magica/);
-    assert.doesNotMatch(section('Upcoming'), /Long Released/);
-    assert.match(section('No date yet'), /Unannounced Sequel/);
-    assert.match(section('Released'), /Long Released/);
-    assert.match(section('Released'), /Friday, Jan 10/);
+    const page = await (await ctx.request('/u/alice', { cookie: ctx.session(ctx.alice) })).text();
+    ctx.store.upsertGames([{ id: 61, name: 'Recently Released', hypes: 0, releases: [{ day: '2026-10-01', platform: 'PC' }] }]);
+    ctx.store.setReminder(ctx.alice.id, 61, true);
+    const fresh = await (await ctx.request('/u/alice', { cookie: ctx.session(ctx.alice) })).text();
+    const tracked = fresh.slice(fresh.indexOf('<h2>Tracked games'), fresh.indexOf('<h2>Released games'));
+    const released = fresh.slice(fresh.indexOf('<h2>Released games'));
+    assert.ok(tracked.indexOf('Ova Magica') > 0 && tracked.indexOf('Ova Magica') < tracked.indexOf('Unannounced Sequel'), 'upcoming soonest first, undated last');
+    assert.doesNotMatch(tracked, /Long Released|Recently Released/);
+    assert.ok(released.indexOf('Recently Released') > 0 && released.indexOf('Recently Released') < released.indexOf('Long Released'), 'released newest first');
+    assert.match(released, /Long Released.*?Friday, Jan 10/s);
 });
 
 test('release mails can be switched off and the SSO account is linked', async (t) => {
     const ctx = await startServer({ auth: { configured: true, accountUrl: () => 'https://sso.example.test/account/?referrer=gr' } });
     t.after(() => ctx.server.close());
     const cookie = ctx.session(ctx.alice);
-    let page = await (await ctx.request('/reminders', { cookie })).text();
+    let page = await (await ctx.request('/u/alice', { cookie })).text();
     assert.match(page, /name="enabled" value="1" checked/);
-    assert.match(page, /Sending to <strong>alice@example\.test<\/strong>/);
-    assert.match(page, /href="https:\/\/sso\.example\.test\/account\/\?referrer=gr">Change email in SSO/);
-    assert.match(page, /href="\/auth\/refresh\?return=%2Freminders">Refresh from SSO/);
+    assert.match(page, /Email <strong>alice@example\.test<\/strong> when a tracked game comes out/);
+    assert.match(page, /href="https:\/\/sso\.example\.test\/account\/\?referrer=gr">Change email/);
+    assert.match(page, /Still seeing an old address\? <a href="\/auth\/refresh\?return=%2Fu%2Falice">Click here<\/a> to update it\./);
 
-    const form = body => fetch(`http://127.0.0.1:${ctx.server.address().port}/reminders/notifications`, {
+    const form = body => fetch(`http://127.0.0.1:${ctx.server.address().port}/u/alice/notifications`, {
         method: 'POST', redirect: 'manual', body, headers: { cookie, origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' } });
-    assert.equal((await ctx.request('/reminders/notifications', { method: 'POST', cookie })).status, 403);
+    assert.equal((await ctx.request('/u/alice/notifications', { method: 'POST', cookie })).status, 403);
     assert.equal((await form('')).status, 303);
-    page = await (await ctx.request('/reminders', { cookie })).text();
+    page = await (await ctx.request('/u/alice', { cookie })).text();
     assert.doesNotMatch(page, /name="enabled" value="1" checked/);
-    assert.match(page, /Mails are off/);
     assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 0);
     await form('enabled=1');
     assert.equal(ctx.store.getUserByUsername('alice').email_notifications, 1);
@@ -384,10 +399,11 @@ test('admin-only widget and APIs expose asynchronous progress and cancellation, 
     const normal = ctx.session(ctx.bob);
     const expired = ctx.session(ctx.alice, Math.floor(Date.now() / 1000) - 1);
     for (const cookie of [normal, expired]) {
-        const page = await (await ctx.request('/reminders', { cookie })).text();
+        const page = await (await ctx.request(cookie === normal ? '/u/bob' : '/u/alice', { cookie })).text();
         assert.doesNotMatch(page, /data-popscore/);
     }
-    const page = await (await ctx.request('/reminders', { cookie: admin })).text();
+    assert.doesNotMatch(await (await ctx.request('/u/bob', { cookie: admin })).text(), /data-popscore/, 'only on the admin\'s own profile');
+    const page = await (await ctx.request('/u/alice', { cookie: admin })).text();
     assert.match(page, /data-popscore/);
     assert.match(page, /Next refresh: .*07:00:00 Europe\/Berlin/);
     for (const [path, method] of [['/api/popscore', 'GET'], ['/api/popscore/start', 'POST'], ['/api/popscore/cancel', 'POST']]) {

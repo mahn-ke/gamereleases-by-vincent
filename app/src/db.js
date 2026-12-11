@@ -473,6 +473,11 @@ export class Store {
             where f.follower_id = ? order by lower(coalesce(u.name, u.username))`).all(userId);
     }
 
+    followers(userId) {
+        return this.db.prepare(`select u.id, u.username, u.name from follows f join users u on u.id = f.follower_id
+            where f.followee_id = ? order by lower(coalesce(u.name, u.username))`).all(userId);
+    }
+
     setFollow(followerId, followeeId, enabled) {
         if (followerId === followeeId) return false;
         if (enabled) this.db.prepare('insert or ignore into follows (follower_id, followee_id, created_at) values (?, ?, ?)').run(followerId, followeeId, now());
@@ -538,11 +543,12 @@ export class Store {
         return this.db.prepare('select igdb_updated_at from events where id = ?').get(eventId)?.igdb_updated_at ?? null;
     }
 
-    // Newest first; events without a start time last
+    // Oldest first, events without a start time last. An event counts as recent until it ended
+    // (or started, without an end time) before `sinceUnix`
     listEvents(sinceUnix) {
         return this.db.prepare(`select e.*, (select count(*) from event_games eg where eg.event_id = e.id) as game_count
-            from events e where e.start_time >= ? or e.start_time is null
-            order by e.start_time is null, e.start_time desc, e.name`).all(sinceUnix);
+            from events e where coalesce(e.end_time, e.start_time) >= ? or e.start_time is null
+            order by e.start_time is null, e.start_time asc, e.name`).all(sinceUnix);
     }
 
     liveEvents(nowUnix) {

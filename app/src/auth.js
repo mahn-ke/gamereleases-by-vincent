@@ -72,6 +72,14 @@ export class Auth {
         return url.href;
     }
 
+    // The user's page in Keycloak's admin console (for admins changing someone else's address)
+    adminUserUrl(sub) {
+        const match = /^(.*)\/realms\/([^/]+)\/?$/.exec(this.config.oidc.issuer);
+        if (!match || !sub) return null;
+        const realm = encodeURIComponent(match[2]);
+        return `${match[1]}/admin/${realm}/console/#/${realm}/users/${encodeURIComponent(sub)}/settings`;
+    }
+
     // `silent` uses prompt=none: with an active SSO session the provider answers
     // immediately with a fresh ID token, so profile changes (e.g. email) sync without a login screen
     async loginUrl(returnTo, { silent = false } = {}) {

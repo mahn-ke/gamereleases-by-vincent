@@ -32,6 +32,7 @@ document.addEventListener('click', async (event) => {
 
     const copyValue = event.target.closest('[data-copy-value]');
     if (copyValue) {
+        event.preventDefault(); // links with data-copy-value copy instead of opening
         const status = copyValue.parentElement.querySelector('.copied');
         try {
             await navigator.clipboard.writeText(copyValue.dataset.copyValue);
@@ -58,10 +59,57 @@ document.addEventListener('click', async (event) => {
 });
 
 document.addEventListener('change', (event) => {
-    if (event.target.matches('.filter-form input[type=checkbox], .datepick input[type=date], .mail-form input[type=checkbox]')) {
+    if (event.target.matches('.mail-form[data-api] input[type=checkbox]')) {
+        saveMailSetting(event.target);
+    } else if (event.target.matches('.filter-form input[type=checkbox], .datepick input[type=date], .mail-form input[type=checkbox]')) {
         event.target.form.submit();
     }
 });
+
+// Saves the mail toggle without reloading: the box stays disabled until the server confirms,
+// failed requests are retried after 1, 2 and 5 seconds, then the box flips back and a notice asks to try again
+const RETRY_DELAYS_MS = [1000, 2000, 5000];
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function saveMailSetting(box) {
+    const form = box.form;
+    const enabled = box.checked;
+    box.disabled = true;
+    document.querySelector('.callout.error[data-mail-error]')?.remove();
+    for (let attempt = 0; ; attempt++) {
+        try {
+            const response = await fetch(form.dataset.api, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled }),
+            });
+            if (response.status === 401) {
+                location.href = `/login?return=${encodeURIComponent(location.pathname)}`;
+                return;
+            }
+            // Client errors won't get better by retrying
+            if (response.status >= 400 && response.status < 500) throw Object.assign(new Error(`HTTP ${response.status}`), { final: true });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            box.disabled = false;
+            return;
+        } catch (error) {
+            if (error.final || attempt >= RETRY_DELAYS_MS.length) {
+                console.error('Saving the mail setting failed', error);
+                box.checked = !enabled;
+                box.disabled = false;
+                const notice = document.createElement('p');
+                notice.className = 'callout error';
+                notice.dataset.mailError = '';
+                notice.setAttribute('role', 'alert');
+                notice.textContent = form.dataset.errorLabel || 'Saving failed. Please try again.';
+                document.querySelector('main .topbar')?.after(notice);
+                notice.scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            await wait(RETRY_DELAYS_MS[attempt]);
+        }
+    }
+}
 
 // Opening the native date picker from the label works in browsers that support it
 for (const input of document.querySelectorAll('.datepick input[type=date]')) {
@@ -159,3 +207,16 @@ for (const details of document.querySelectorAll('details[data-remember]')) {
         try { localStorage.setItem(key, details.open ? '1' : '0'); } catch { /* storage blocked */ }
     });
 }
+
+// Confirmation modals: <button data-open-dialog="id"> opens <dialog id>, [data-close-dialog] closes it
+document.addEventListener('click', (event) => {
+    const opener = event.target.closest('[data-open-dialog]');
+    if (opener) document.getElementById(opener.dataset.openDialog)?.showModal();
+    const closer = event.target.closest('[data-close-dialog]');
+    if (closer) closer.closest('dialog')?.close();
+    // A click on the backdrop lands on the dialog element itself
+    if (event.target.matches?.('dialog.modal')) event.target.close();
+});
+
+// One-off notices (e.g. after generating a new calendar URL) drop their query, so a reload doesn't repeat them
+if (document.querySelector('[data-clear-query]') && location.search) history.replaceState(null, '', location.pathname);

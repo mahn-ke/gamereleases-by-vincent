@@ -77,3 +77,45 @@ test('admin widget shows progress, cancellation, completion and next schedule wi
     page.listeners.get('window:pagehide')();
     assert.equal(page.timers.size, 0);
 });
+
+test('the mail toggle saves via the API, retries after 1, 2 and 5 seconds, then flips back with a notice', async () => {
+    const listeners = new Map();
+    const delays = [];
+    let notice = null;
+    const box = { checked: false, disabled: false, matches: selector => selector.includes('.mail-form[data-api]') };
+    box.form = { dataset: { api: '/api/users/alice/notifications', errorLabel: 'Saving failed' } };
+    const document = {
+        hidden: false,
+        querySelector: selector => selector === 'main .topbar' ? { after: element => { notice = element; } } : null,
+        querySelectorAll: () => [],
+        addEventListener: (event, callback) => listeners.set(`document:${event}`, callback),
+        createElement: () => ({ dataset: {}, setAttribute() {}, scrollIntoView() {} }),
+    };
+    let calls = 0;
+    const run = fetch => runInNewContext(script, {
+        document, fetch, AbortController, console: { error() {} }, location: {}, history: {},
+        window: { addEventListener() {} },
+        setTimeout: (callback, ms) => { delays.push(ms); callback(); return 1; }, clearTimeout() {},
+    });
+    run(async () => { calls++; return { ok: false, status: 503 }; });
+    box.checked = true;
+    listeners.get('document:change')({ target: box });
+    for (let i = 0; i < 20; i++) await turn();
+    assert.equal(calls, 4, 'one attempt and three retries');
+    assert.deepEqual(delays, [1000, 2000, 5000]);
+    assert.equal(box.checked, false, 'flipped back');
+    assert.equal(box.disabled, false);
+    assert.equal(notice?.textContent, 'Saving failed');
+
+    // Success: stays checked, enabled again, no notice
+    notice = null; calls = 0; delays.length = 0;
+    run(async () => { calls++; return { ok: true, status: 200 }; });
+    box.checked = true;
+    listeners.get('document:change')({ target: box });
+    assert.equal(box.disabled, true, 'disabled while saving');
+    for (let i = 0; i < 5; i++) await turn();
+    assert.equal(calls, 1);
+    assert.equal(box.checked, true);
+    assert.equal(box.disabled, false);
+    assert.equal(notice, null);
+});

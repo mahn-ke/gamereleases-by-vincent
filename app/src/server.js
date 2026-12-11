@@ -8,13 +8,14 @@ import { unsubscribeToken } from './unsubscribe.js';
 import { translator } from './i18n.js';
 import { isShowcase } from './events.js';
 import { addDays, dayInZone, isDay } from './time.js';
-import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, remindersPage, searchPage, unsubscribePage } from './views.js';
+import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage } from './views.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SESSION_COOKIE = 'gr_session';
 const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const CALENDAR_DAYS = 14;
 const EVENT_LOOKBACK_DAYS = 400;
+const RECENT_EVENT_DAYS = 7;
 
 // Google Calendar subscribes to public feeds via ?cid=; it takes the webcal:// form of the URL
 export function googleCalendarUrl(icsUrl) {
@@ -194,21 +195,32 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         res.send(searchPage(ctx, store.gamesByIds(ids, req.user?.id ?? null, ctx.today), { q, error }));
     });
 
+    // The reminders page moved into the profile; old links (mails, bookmarks) land there
     app.get('/reminders', (req, res) => {
         if (!requireUser(req, res)) return;
-        const ctx = context(req, { view: 'reminders', showFilters: false, from: null });
-        ctx.title = ctx.t('myReminders');
-        res.send(remindersPage(ctx, store.userReminders(req.user.id, ctx.today), {
-            icsUrl: icsUrlFor(req.user),
-            accountUrl: auth.configured ? auth.accountUrl('/reminders') : null,
-            popscore: req.isAdmin ? popscore?.status() : null,
-        }));
+        res.redirect(302, `/u/${encodeURIComponent(req.user.username)}`);
     });
 
-    app.post('/reminders/notifications', (req, res) => {
+    // Profile mail toggle: your own, or anyone's for admins
+    app.post('/u/:username/notifications', (req, res) => {
         if (!requireUser(req, res)) return;
-        store.setEmailNotifications(req.user.id, req.body?.enabled === '1');
-        res.redirect(303, '/reminders');
+        const target = store.getUserByUsername(req.params.username);
+        if (!target) return res.status(404).type('text').send('Unknown user');
+        if (target.id !== req.user.id && !req.isAdmin) return res.status(403).type('text').send('Only admins can change other users\' mails');
+        store.setEmailNotifications(target.id, req.body?.enabled === '1');
+        res.redirect(303, safeReturnPath(req.body?.return || `/u/${encodeURIComponent(target.username)}`));
+    });
+
+    // The same toggle as JSON, for saving without a page reload
+    app.post('/api/users/:username/notifications', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.user) return res.status(401).json({ error: 'Log in required' });
+        const target = store.getUserByUsername(req.params.username);
+        if (!target) return res.status(404).json({ error: 'Unknown user' });
+        if (target.id !== req.user.id && !req.isAdmin) return res.status(403).json({ error: 'Only admins can change other users\' mails' });
+        if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' });
+        store.setEmailNotifications(target.id, req.body.enabled);
+        res.json({ username: target.username, enabled: req.body.enabled });
     });
 
     app.use('/api/popscore', (req, res, next) => {
@@ -232,7 +244,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     app.post('/reminders/ics/regenerate', (req, res) => {
         if (!requireUser(req, res)) return;
         store.regenerateIcsToken(req.user.id);
-        res.redirect(303, '/reminders');
+        res.redirect(303, `/u/${encodeURIComponent(req.user.username)}?calendar=new`);
     });
 
     app.post('/api/reminders/:gameId', (req, res) => {
@@ -247,8 +259,16 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     app.get('/events', (req, res) => {
         const ctx = context(req, { view: 'events', showFilters: false, from: null });
         ctx.title = ctx.t('events');
-        const since = Math.floor(clock().getTime() / 1000) - EVENT_LOOKBACK_DAYS * 86400;
-        res.send(eventsPage(ctx, store.listEvents(since).filter(event => isShowcase(event.name)), { nowUnix: Math.floor(clock().getTime() / 1000), configured: igdb.configured, synced: Boolean(store.getMeta('last_event_sync')) }));
+        // Current and upcoming events plus the last week; ?older=1 adds everything synced (400 days)
+        const nowUnix = Math.floor(clock().getTime() / 1000);
+        const showOlder = req.query.older === '1';
+        const recentSince = nowUnix - RECENT_EVENT_DAYS * 86400;
+        const all = store.listEvents(nowUnix - EVENT_LOOKBACK_DAYS * 86400).filter(event => isShowcase(event.name));
+        const recent = event => !event.start_time || (event.end_time ?? event.start_time) >= recentSince;
+        res.send(eventsPage(ctx, showOlder ? all : all.filter(recent), {
+            nowUnix, showOlder, olderCount: all.filter(event => !recent(event)).length,
+            configured: igdb.configured, synced: Boolean(store.getMeta('last_event_sync')),
+        }));
     });
 
     app.get('/events/:slug', (req, res) => {
@@ -282,10 +302,20 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             const theirs = new Set(store.userReminders(person.id, ctx.today).map(game => game.id));
             return { person, games: games.filter(game => theirs.has(game.id)) };
         });
+        // Mail settings: your own, or anyone's for admins (who edit the address in Keycloak's admin console)
+        const mailUser = own || req.isAdmin ? store.getUserByUsername(profile.username) : null;
+        const profilePath = `/u/${encodeURIComponent(profile.username)}`;
         res.send(profilePage(ctx, profile, games, {
             own,
             following,
             shared,
+            mailUser,
+            accountUrl: own && auth.configured ? auth.accountUrl(profilePath) : null,
+            adminUrl: !own && mailUser && auth.configured ? auth.adminUserUrl(mailUser.sub) : null,
+            popscore: own && req.isAdmin ? popscore?.status() : null,
+            calendarRegenerated: own && req.query.calendar === 'new',
+            // Who follows someone is only visible to them and to admins
+            followers: own || req.isAdmin ? store.followers(profile.id) : null,
             icsUrl,
             googleCalendarUrl: icsUrl ? googleCalendarUrl(icsUrl) : null,
         }));

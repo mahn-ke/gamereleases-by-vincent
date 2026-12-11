@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { html, raw, toString } from './html.js';
 import { coverUrl } from './igdb.js';
-import { addDays } from './time.js';
+import { addDays, dayInZone } from './time.js';
 import { eventState } from './events.js';
 
 const icon = {
@@ -17,9 +19,14 @@ const icon = {
     people: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7.5 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM9 13c-4 0-7 2-7 4.5V20h14v-2.5C16 15 13 13 9 13Zm7.6.1A5.6 5.6 0 0 1 18 17.5V20h4v-2.2c0-2.2-2.4-4.2-5.4-4.7Z"/></svg>'),
     link: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l.03-.03a1 1 0 0 1 1.4 1.4 2 2 0 0 0 0 2.83l-.01-.01a2 2 0 0 0 2.83 0l3.53-3.54a2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0l-.7.7a1 1 0 1 1-1.42-1.4l.71-.72a4 4 0 0 1 5.66 5.66l-3.54 3.54a4 4 0 0 1-5.66 0 4 4 0 0 1 0-5.66Zm2.8-2.8a1 1 0 0 1 0 1.4 1 1 0 0 1-1.4-1.4 2 2 0 0 0 0-2.83 2 2 0 0 0-2.83 0L5.64 11.3a2 2 0 0 0 0 2.83 2 2 0 0 0 2.83 0l.7-.7a1 1 0 0 1 1.42 1.4l-.71.72a4 4 0 0 1-5.66-5.66l3.54-3.54a4 4 0 0 1 5.66 0 4 4 0 0 1 0 5.66Z"/></svg>'),
     chevron: raw('<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6Z"/></svg>'),
+    refresh: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4Z"/></svg>'),
     live: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>'),
     user: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5Z"/></svg>'),
 };
+
+// Static files are cached for an hour; content-hashed URLs make browsers fetch changes right away
+const assetVersion = file => createHash('sha256').update(readFileSync(new URL(`../public/${file}`, import.meta.url))).digest('hex').slice(0, 10);
+const ASSETS = { css: `/static/app.css?v=${assetVersion('app.css')}`, js: `/static/app.js?v=${assetVersion('app.js')}` };
 
 const ANTICIPATED_HYPES = 5;
 // Year estimates can hold over a thousand games; show the most anticipated first
@@ -43,6 +50,11 @@ function fill(text, fragments) {
         const name = /^\{(\w+)\}$/.exec(part)?.[1];
         return name && name in fragments ? fragments[name] : part;
     })}</span>`;
+}
+
+// **bold** in translated text becomes <strong>; everything else stays escaped
+function emphasize(text) {
+    return text.split(/\*\*(.+?)\*\*/).map((part, i) => i % 2 ? html`<strong>${part}</strong>` : part);
 }
 
 function filterQuery(ctx) {
@@ -113,31 +125,38 @@ function grid(games, ctx, options = {}) {
     return html`<div class="grid">${games.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay, numbered: options.numbered }))}</div>`;
 }
 
+// The calendar entry doubles as the platform filter: its label opens the calendar, its arrow
+// expands the platform checkboxes (saved for signed-in users, kept in the URL otherwise)
+function calendarNav(ctx) {
+    const { t } = ctx;
+    const selected = new Set(ctx.platforms);
+    return html`<details class="calendar-nav" data-remember="calendar-platforms">
+        <summary class="nav-row${ctx.view === 'calendar' ? ' active' : ''}">
+            <a class="nav" href="/${query(filterQuery(ctx))}">${icon.home}<span>${t('calendar')}</span></a>
+            <span class="nav-toggle" title="${t('platforms')}" aria-label="${t('platforms')}">${icon.chevron}</span>
+        </summary>
+        <form method="post" action="/filters" class="filter-form">
+            <input type="hidden" name="destination" value="${ctx.basePath === '/hot' ? '/hot' : '/'}">
+            ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
+            ${filterOptions(ctx)}
+            ${ctx.allPlatforms.map(platform => html`<label><input type="checkbox" name="platform" value="${platform}"${selected.has(platform) ? raw(' checked') : ''}><span>${platform}</span></label>`)}
+            <noscript><button type="submit">${t('apply')}</button></noscript>
+        </form>
+    </details>`;
+}
+
 function sidebar(ctx) {
     const { t } = ctx;
     const nav = (href, label, iconSvg, active) => html`<a class="nav${active ? ' active' : ''}" href="${href}">${iconSvg}<span>${label}</span></a>`;
-    const selected = new Set(ctx.platforms);
-    const shortcut = platform => html`<button type="submit" name="platform" value="${platform}" class="sub${selected.size === 1 && selected.has(platform) ? ' active' : ''}">${platform}</button>`;
     return html`<aside class="sidebar">
         <a class="logo" href="/" aria-label="${t('home')}"><span class="mark"><i></i><i></i><i></i></span><span>gamereleases</span></a>
         <nav>
-            ${nav('/', t('calendar'), icon.home, ctx.view === 'calendar')}
-            ${nav('/hot', t('hot'), icon.flame, ctx.view === 'hot')}
+            ${calendarNav(ctx)}
+            ${nav(`/hot${query(filterQuery(ctx))}`, t('hot'), icon.flame, ctx.view === 'hot')}
             ${nav('/events', t('events'), icon.trophy, ctx.view === 'events')}
             ${nav('/search', t('search'), icon.search, ctx.view === 'search')}
-            ${nav('/reminders', t('myReminders'), icon.bell, ctx.view === 'reminders')}
             ${nav('/people', t('people'), icon.people, ctx.view === 'people')}
         </nav>
-        <details class="platform-nav" data-remember="platform-nav">
-            <summary class="nav">${icon.pad}<span>${t('platforms')}</span>${icon.chevron}</summary>
-            <form method="post" action="/filters">
-                <input type="hidden" name="destination" value="${ctx.basePath === '/hot' ? '/hot' : '/'}">
-                ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
-                ${filterOptions(ctx)}
-                <button type="submit" name="all" value="1" class="sub${ctx.allPlatforms.every(p => selected.has(p)) ? ' active' : ''}">${t('all')}</button>
-                ${ctx.allPlatforms.map(platform => shortcut(platform))}
-            </form>
-        </details>
         <div class="account">
             <div class="group-title small">${t('account')}</div>
             ${ctx.user ? html`
@@ -148,28 +167,8 @@ function sidebar(ctx) {
     </aside>`;
 }
 
-function filters(ctx) {
-    if (!ctx.showFilters) return '';
-    const { t } = ctx;
-    const selected = new Set(ctx.platforms);
-    return html`<aside class="filters">
-        <form method="post" action="/filters" class="filter-form">
-            <input type="hidden" name="destination" value="${ctx.basePath}">
-            ${filterOptions(ctx)}
-            <h2>${icon.filter}<span>${t('filter')}</span></h2>
-            ${ctx.from ? html`<input type="hidden" name="from" value="${ctx.from}">` : ''}
-            <fieldset>
-                <legend>${t('versions')}</legend>
-                ${ctx.allPlatforms.map(platform => html`<label><input type="checkbox" name="platform" value="${platform}"${selected.has(platform) ? raw(' checked') : ''}><span>${platform}</span></label>`)}
-            </fieldset>
-            <noscript><button type="submit">${t('apply')}</button></noscript>
-        </form>
-    </aside>`;
-}
-
 function topbar(ctx) {
     const { t } = ctx;
-    const tab = (href, label, iconSvg, active) => html`<a class="tab${active ? ' active' : ''}" href="${href}${query(filterQuery(ctx))}">${iconSvg}<span>${label}</span></a>`;
     return html`<header class="topbar">
         ${ctx.view === 'calendar' ? html`<form class="datepick" method="get" action="/">
             ${filterState(ctx)}
@@ -177,10 +176,6 @@ function topbar(ctx) {
             <input type="date" name="from" value="${ctx.from}" aria-label="${t('jumpToDate')}"></label>
             ${ctx.from !== ctx.today ? html`<a class="today" href="/${query(filterQuery(ctx))}">${t('today')}</a>` : ''}
         </form>` : html`<div class="title">${ctx.topTitle ?? ctx.title}</div>`}
-        <div class="tabs">
-            ${tab('/', t('calendar'), icon.calendar, ctx.view === 'calendar')}
-            ${tab('/hot', t('hot'), icon.flame, ctx.view === 'hot')}
-        </div>
     </header>`;
 }
 
@@ -190,19 +185,18 @@ export function layout(ctx, content) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${ctx.title ? `${ctx.title} · ` : ''}gamereleases</title>
-<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="${ASSETS.css}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-<script src="/static/app.js" defer></script>
+<script src="${ASSETS.js}" defer></script>
 </head>
 <body>
-<div class="shell${ctx.showFilters ? '' : ' no-filters'}">
+<div class="shell">
     ${sidebar(ctx)}
     <main>
         ${topbar(ctx)}
         ${ctx.flash ? html`<p class="flash">${ctx.flash}</p>` : ''}
         ${content}
     </main>
-    ${filters(ctx)}
 </div>
 </body>
 </html>`);
@@ -267,68 +261,40 @@ export function searchPage(ctx, results, { q, error }) {
     return layout(ctx, content);
 }
 
-function mailPanel(ctx, accountUrl) {
+// Release mail settings of `user`: on their own pages, and for admins on anyone's profile (`adminView`)
+function mailPanel(ctx, user, { action, apiUrl, returnTo, accountUrl = null, adminView = false, adminUrl = null }) {
     const { t } = ctx;
-    const user = ctx.user;
     const enabled = user.email_notifications !== 0;
-    const synced = user.email_synced_at ? t.timestamp(user.email_synced_at, TIME_ZONE) : null;
-    return html`<section class="panel">
-        <h2>${t('releaseMails')}</h2>
-        <form method="post" action="/reminders/notifications" class="mail-form">
-            <label class="toggle"><input type="checkbox" name="enabled" value="1"${enabled ? raw(' checked') : ''}>
-                <span>${t('mailToggle')}</span></label>
-            <noscript><button type="submit" class="secondary">${t('save')}</button></noscript>
-        </form>
-        <p class="muted">${enabled ? t('sendingTo') : t('mailsOff')} <strong>${user.email || t('noAddress')}</strong>${synced ? html` <span class="synced">${t('fromSso', synced)}</span>` : ''}</p>
-        ${accountUrl ? html`<p class="sso-links">
-            <a class="button secondary" href="${accountUrl}">${t('changeEmail')}</a>
-            <a class="button secondary" href="/auth/refresh?return=%2Freminders">${t('refreshFromSso')}</a>
-        </p>
-        <p class="muted small">${t('ssoHint')}</p>` : ''}
+    const change = adminView ? (adminUrl ? html`<a class="button secondary" href="${adminUrl}" target="_blank" rel="noopener">${t('editInKeycloak')}</a>` : '')
+        : accountUrl ? html`<a class="button secondary" href="${accountUrl}">${t('changeEmail')}</a>` : '';
+    return html`<section class="panel mail-panel">
+        <h2>${adminView ? '[ADMIN] ' : ''}${t('mailWidgetTitle')}</h2>
+        <div class="mail-row">
+            <form method="post" action="${action}" class="mail-form" data-api="${apiUrl}" data-error-label="${t('mailSaveFailed')}">
+                <input type="hidden" name="return" value="${returnTo}">
+                <label class="toggle"><input type="checkbox" name="enabled" value="1"${enabled ? raw(' checked') : ''}>
+                    <span>${fill(t('mailToggle'), { email: html`<strong>${user.email || t('noAddress')}</strong>` })}</span></label>
+                <noscript><button type="submit" class="secondary">${t('save')}</button></noscript>
+            </form>
+            ${change}
+        </div>
+        ${!adminView && accountUrl ? html`<p class="muted small">${fill(t('refreshHint'), { link: html`<a href="/auth/refresh${query({ return: returnTo })}">${t('refreshLink')}</a>` })}</p>` : ''}
     </section>`;
 }
 
-export function remindersPage(ctx, reminders, { icsUrl, accountUrl = null, popscore }) {
-    const { t } = ctx;
-    const content = html`
-        ${ctx.isAdmin && popscore ? html`<section class="panel" data-popscore>
-            <h2>IGDB popularity refresh <span data-popscore-busy hidden aria-label="Running" class="spinner"></span></h2>
-            <p data-popscore-state role="status">Loading refresh status</p>
-            <progress data-popscore-progress max="1" value="0" aria-label="Games refreshed"></progress>
-            <p data-popscore-completed>Last completed: ${popscore.lastCompleted || 'Never'}</p>
-            <p data-popscore-next>Next refresh: ${popscore.nextRefresh}</p>
-            <p data-popscore-error role="alert"></p>
-            <button type="button" data-popscore-start>Refresh all games</button>
-            <button type="button" data-popscore-cancel hidden>Cancel refresh</button>
-            <noscript><p>Enable JavaScript to view progress and control background refreshes.</p></noscript>
-        </section>` : ''}
-        <section class="panel">
-            <h2>${t('calendarSubscription')}</h2>
-            <p>${t('calendarHint')}</p>
-            <div class="ics">
-                <input type="text" readonly value="${icsUrl}" aria-label="${t('calendarUrl')}" id="ics-url">
-                <button type="button" data-copy="ics-url" data-copy-label="${t('copy')}" data-copied-label="${t('copied')}">${t('copy')}</button>
-                <a class="button" href="${icsUrl.replace(/^https?:/, 'webcal:')}">${t('subscribe')}</a>
-            </div>
-            <form method="post" action="/reminders/ics/regenerate" class="regen">
-                <button type="submit" class="secondary">${t('newAddress')}</button>
-                <span>${t('newAddressHint')}</span>
-            </form>
-        </section>
-        ${mailPanel(ctx, accountUrl)}
-        ${!reminders.length ? html`<p class="empty">${fill(t('noRemindersYet'), { bell: icon.bell })}</p>` : ''}
-        ${reminderSections(reminders, ctx)}`;
-    return layout(ctx, content);
-}
-
-function reminderSections(reminders, ctx) {
-    const { t } = ctx;
-    const upcoming = reminders.filter(g => g.day);
-    const undated = reminders.filter(g => !g.day && !g.past_day);
-    const released = reminders.filter(g => !g.day && g.past_day).map(g => ({ ...g, day: g.past_day, precision: 'day' }));
-    const section = (title, games) => games.length
-        ? html`<section class="day"><h2><span>${title}</span><small class="count">${games.length}</small></h2>${grid(games, ctx, { showDay: true })}</section>` : '';
-    return html`${section(t('upcoming'), upcoming)}${section(t('noDateYet'), undated)}${section(t('released'), released)}`;
+// Admin-only IGDB popularity refresh, on the admin's own profile
+function popscorePanel(popscore) {
+    return html`<section class="panel" data-popscore>
+        <h2>[ADMIN] IGDB popularity refresh <span data-popscore-busy hidden aria-label="Running" class="spinner"></span></h2>
+        <p data-popscore-state role="status">Loading refresh status</p>
+        <progress data-popscore-progress max="1" value="0" aria-label="Games refreshed"></progress>
+        <p data-popscore-completed>Last completed: ${popscore.lastCompleted || 'Never'}</p>
+        <p data-popscore-next>Next refresh: ${popscore.nextRefresh}</p>
+        <p data-popscore-error role="alert"></p>
+        <button type="button" data-popscore-start>Refresh all games</button>
+        <button type="button" data-popscore-cancel hidden>Cancel refresh</button>
+        <noscript><p>Enable JavaScript to view progress and control background refreshes.</p></noscript>
+    </section>`;
 }
 
 // People ------------------------------------------------------------------
@@ -372,45 +338,82 @@ export function peoplePage(ctx, people) {
     return layout(ctx, content);
 }
 
-// Released reminders show their last release day; upcoming come first, then undated, then released
-function datedForProfile(games) {
-    return games.map(game => !game.day && game.past_day ? { ...game, day: game.past_day, precision: 'day' } : game);
+// Not yet released: dated ones soonest first, then those without a date (reminder order already sorts by day)
+function upcomingGames(games) {
+    return [...games.filter(game => game.day), ...games.filter(game => !game.day && !game.past_day)];
 }
 
-export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl }) {
+// Released: newest first, each shown on its last release day
+function releasedGames(games) {
+    return games.filter(game => !game.day && game.past_day)
+        .sort((a, b) => b.past_day.localeCompare(a.past_day))
+        .map(game => ({ ...game, day: game.past_day, precision: 'day' }));
+}
+
+export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl, mailUser = null, accountUrl = null, adminUrl = null, popscore = null, calendarRegenerated = false, followers = null }) {
     const { t } = ctx;
     const path = `/u/${encodeURIComponent(profile.username)}`;
     const name = profile.name || profile.username;
     const personLink = person => html`<a class="person-heading" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`;
-    const withShared = shared.filter(entry => entry.games.length);
-    const sharedSection = own
+    // Shared games only count while they are still to come
+    const withShared = shared.map(entry => ({ ...entry, games: upcomingGames(entry.games) })).filter(entry => entry.games.length);
+    const upcoming = upcomingGames(games);
+    const released = releasedGames(games);
+    // Own profile: only once you follow someone; someone else's: only when you share games
+    const sharedSection = own && following.length
         ? html`<section class="profile-section"><h2>${t('followedByFriends')}</h2>
             ${withShared.length
-                ? withShared.map(({ person, games: both }) => html`<div class="day"><h3>${personLink(person)}<small class="count">${t('gameCount', both.length)}</small></h3>${grid(datedForProfile(both), ctx, { showDay: true })}</div>`)
-                : html`<p class="empty">${following.length ? t('noSharedGames') : fill(t('followPeopleHint'), { people: html`<a href="/people">${t('people')}</a>` })}</p>`}
+                ? withShared.map(({ person, games: both }) => html`<div class="day"><h3>${personLink(person)}<small class="count">${t('gameCount', both.length)}</small></h3>${grid(both, ctx, { showDay: true })}</div>`)
+                : html`<p class="empty">${t('noSharedGames')}</p>`}
         </section>`
-        : withShared.length
-            ? html`<section class="profile-section"><h2>${t('followedByYouAnd', name)}</h2>${grid(datedForProfile(withShared[0].games), ctx, { showDay: true })}</section>`
+        : !own && withShared.length
+            ? html`<section class="profile-section"><h2>${t('followedByYouAnd', name)}</h2>${grid(withShared[0].games, ctx, { showDay: true })}</section>`
             : '';
-    const content = html`<section class="profile-head">
+    const content = html`${calendarRegenerated ? html`<p class="callout success" data-clear-query>
+            ${icon.check}<span>${t('newAddressDone')} <a href="${icsUrl}" data-copy-value="${icsUrl}" data-copied-label="${t('calendarLinkCopied')}" data-failed-label="${t('copyFailed')}">${t('copyNewUrl')}</a> <span class="copied" role="status" aria-live="polite"></span></span>
+        </p>` : ''}
+        <section class="profile-head">
             ${avatar(profile, 'large')}
             <div class="profile-title">
                 <h1>${name}</h1>
-                <p class="muted">@${profile.username} · ${t('followerCount', profile.follower_count)} · ${t('followingCount', profile.following_count)}</p>
+                <p class="muted">@${profile.username} · ${followers && followers.length
+                    ? html`<button type="button" class="linkish follower-link" data-open-dialog="followers-dialog">${t('followerCount', profile.follower_count)}</button>`
+                    : t('followerCount', profile.follower_count)} · ${t('followingCount', profile.following_count)}</p>
             </div>
             ${followButton(profile, ctx, path)}
         </section>
+        ${followers && followers.length ? html`<dialog id="followers-dialog" class="modal" aria-labelledby="followers-title">
+            <button type="button" class="modal-close" data-close-dialog aria-label="${t('close')}">×</button>
+            <h2 id="followers-title">${t('followersOf', name)}</h2>
+            <div class="follower-list">${followers.map(person => html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`)}</div>
+        </dialog>` : ''}
         ${own ? html`<section class="calendar-links" aria-label="${t('calendarSubscription')}">
             <a class="button" href="${googleCalendarUrl}" target="_blank" rel="noopener noreferrer">${icon.calendar}<span>${t('subscribeGoogle')}</span></a>
             <button type="button" class="secondary" data-copy-value="${icsUrl}" data-copied-label="${t('calendarLinkCopied')}" data-failed-label="${t('copyFailed')}" title="${t('copyIcalHint')}">${icon.link}<span>${t('copyIcal')}</span></button>
+            <button type="button" class="secondary" data-open-dialog="regen-dialog">${icon.refresh}<span>${t('newAddress')}</span></button>
             <span class="copied" role="status" aria-live="polite"></span>
-        </section>` : ''}
-        ${following.length ? html`<section class="following"><h2>${t('following')}</h2><div class="chips">${following.map(person =>
+        </section>
+        <dialog id="regen-dialog" class="modal" aria-labelledby="regen-title">
+            <h2 id="regen-title">${t('newAddressTitle')}</h2>
+            <p>${emphasize(t('newAddressWarning'))}</p>
+            <p>${t('newAddressGoogle')}</p>
+            <p>${t('newAddressNote')}</p>
+            <form method="post" action="/reminders/ics/regenerate" class="modal-actions">
+                <button type="button" class="secondary" data-close-dialog>${t('cancel')}</button>
+                <button type="submit" class="danger">${t('newAddressConfirm')}</button>
+            </form>
+        </dialog>` : ''}
+        ${own && popscore ? popscorePanel(popscore) : ''}
+        ${mailUser ? mailPanel(ctx, mailUser, { action: `${path}/notifications`, apiUrl: `/api/users/${encodeURIComponent(profile.username)}/notifications`, returnTo: path, accountUrl, adminView: !own, adminUrl }) : ''}
+        ${following.length ? html`<section class="following"><h2>${t(own ? 'followsOwn' : 'followsOther')}</h2><div class="chips">${following.map(person =>
             html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.name || person.username}</span></a>`)}</div></section>` : ''}
         ${sharedSection}
-        <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}<small class="count">${t('gameCount', games.length)}</small></h2>
-            ${games.length ? grid(datedForProfile(games), ctx, { showDay: true }) : html`<p class="empty">${own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t('noGamesOther')}</p>`}
-        </section>`;
+        <section class="profile-section"><h2>${own ? t('followedByYou') : t('followedBy', name)}<small class="count">${t('gameCount', upcoming.length)}</small></h2>
+            ${upcoming.length ? grid(upcoming, ctx, { showDay: true }) : html`<p class="empty">${!games.length && own ? fill(t('noGamesOwn'), { bell: icon.bell }) : t(released.length ? 'noUpcomingGames' : 'noGamesOther')}</p>`}
+        </section>
+        ${released.length ? html`<section class="profile-section"><h2>${t('releasedGames')}<small class="count">${t('gameCount', released.length)}</small></h2>
+            ${grid(released, ctx, { showDay: true })}
+        </section>` : ''}`;
     return layout(ctx, content);
 }
 
@@ -421,23 +424,42 @@ function eventWhen(event, t, { long = false } = {}) {
     return long ? t.eventSpan(event.start_time, event.end_time, TIME_ZONE) : t.eventDay(event.start_time, TIME_ZONE);
 }
 
-function stateChip(state, t) {
+// Whole Europe/Berlin days between now and the event's start
+function daysUntil(startUnix, nowUnix) {
+    const day = unix => Date.parse(`${dayInZone(new Date(unix * 1000), TIME_ZONE)}T00:00:00Z`);
+    return Math.round((day(startUnix) - day(nowUnix)) / 86400000);
+}
+
+function stateChip(state, t, event = null, nowUnix = null) {
     if (state === 'live') return html`<span class="chip live">${icon.live}${t('liveNow')}</span>`;
-    if (state === 'upcoming') return html`<span class="chip upcoming">${t('upcoming')}</span>`;
+    if (state === 'upcoming') return html`<span class="chip upcoming">${event ? t('startsIn', daysUntil(event.start_time, nowUnix)) : t('upcoming')}</span>`;
     return '';
 }
 
-export function eventsPage(ctx, events, { nowUnix, configured, synced }) {
+export function eventsPage(ctx, events, { nowUnix, configured, synced, showOlder = false, olderCount = 0 }) {
     const { t } = ctx;
-    const tile = event => html`<a class="event-tile" href="/events/${encodeURIComponent(event.slug)}">
-        <span class="event-logo">${event.logo_image_id ? html`<img src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="" loading="lazy">` : html`${icon.trophy}`}</span>
-        <span class="event-meta"><strong>${event.name}</strong>
-            <small>${eventWhen(event, t)} · ${t('gameCount', event.game_count)}</small>
-            ${stateChip(eventState(event, nowUnix), t)}</span>
-    </a>`;
-    const content = events.length
-        ? html`<section class="events">${events.map(tile)}</section>`
-        : html`<p class="empty">${!configured ? t('noEventsConfigured') : synced ? t('noEvents') : t('firstEventSync')}</p>`;
+    // One grid for all rows, so logo, name, time and badge line up; a heading per month
+    const rows = [];
+    let month = null;
+    for (const event of events) {
+        const label = event.start_time ? t.monthYear(event.start_time, TIME_ZONE) : t('dateTba');
+        if (label !== month) {
+            month = label;
+            rows.push(html`<h2 class="event-month">${label}</h2>`);
+        }
+        rows.push(html`<a class="event-tile" href="/events/${encodeURIComponent(event.slug)}">
+            <span class="event-logo">${event.logo_image_id ? html`<img src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="" loading="lazy">` : html`${icon.trophy}`}</span>
+            <span class="event-name"><strong>${event.name}</strong><small>${t('gameCount', event.game_count)}</small></span>
+            <span class="event-time">${eventWhen(event, t, { long: true })}</span>
+            <span class="event-badge">${stateChip(eventState(event, nowUnix), t, event, nowUnix)}</span>
+        </a>`);
+    }
+    // Older events sit above the list, so the toggle does too
+    const toggle = showOlder ? html`<a class="more older-toggle" href="/events">${t('hideOlderEvents')}</a>`
+        : olderCount ? html`<a class="more older-toggle" href="/events?older=1">${t('showOlderEvents', olderCount)}</a>` : '';
+    const content = html`${toggle}${events.length
+        ? html`<section class="events">${rows}</section>`
+        : html`<p class="empty">${!configured ? t('noEventsConfigured') : synced ? t('noEvents') : t('firstEventSync')}</p>`}`;
     return layout(ctx, content);
 }
 
@@ -447,7 +469,7 @@ export function eventPage(ctx, event, games, { nowUnix }) {
     const content = html`<section class="event-head"${state === 'live' ? raw(' data-live-refresh="60"') : ''}>
             ${event.logo_image_id ? html`<img class="event-logo-large" src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="">` : ''}
             <div>
-                <h1>${event.name} ${stateChip(state, t)}</h1>
+                <h1>${event.name} ${stateChip(state, t, event, nowUnix)}</h1>
                 <p class="when">${icon.calendar}<span>${eventWhen(event, t, { long: true })}</span></p>
                 ${state === 'live' ? html`<p class="muted small">${t('liveHint')}</p>` : ''}
                 ${event.live_stream_url && state !== 'past' ? html`<p><a class="more" href="${event.live_stream_url}" target="_blank" rel="noopener">${icon.play} ${t('watchStream')}</a></p>` : ''}
