@@ -95,7 +95,7 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
             ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}
         </a>
         <div class="meta">
-            <h3 title="${game.name}">${game.name}</h3>
+            <h3><span>${game.name}</span></h3>
             <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || t('platformsTba')}</span></p>
             ${dayText ? html`<p class="when${tentative ? ' est' : ''}"${tentative ? html` title="${t('tentativeDate')}"` : ''}>${icon.calendar}<span>${dayText}</span></p>` : ''}
             <div class="actions">

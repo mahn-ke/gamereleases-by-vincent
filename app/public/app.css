@@ -87,9 +87,14 @@ main { min-width: 0; padding: 0 28px 40px; }
 .tentative .count { margin-left: auto; color: var(--muted); font-weight: 400; }
 .more { display: inline-block; margin-top: 14px; color: #c4b5fd; border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; }
 .more:hover { background: var(--panel); color: var(--text); }
-/* Long names wrap to two lines, then end in an ellipsis; actions stay aligned at the bottom */
+/* Actions stay aligned at the bottom of each card */
 .meta { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.meta h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* Titles keep one line and fade out when too long; hovering shows the whole title on top of the card without moving anything */
+.meta h3 { position: relative; margin: 0; height: 1.3em; font-size: 17px; font-weight: 600; line-height: 1.3; white-space: nowrap; overflow: hidden;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+.meta h3:hover { overflow: visible; -webkit-mask-image: none; mask-image: none; z-index: 3; }
+.meta h3:hover span { position: absolute; top: -4px; left: -6px; right: -6px; padding: 4px 6px 6px; white-space: normal; overflow-wrap: anywhere; background: var(--bg); border-radius: 6px; box-shadow: 0 6px 16px rgba(0, 0, 0, .45); }
+.card.wide .meta h3:hover span { background: var(--panel); }
 .meta .actions { margin-top: auto; padding-top: 10px; }
 .platforms, .when { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; color: var(--muted); font-size: 13px; min-width: 0; }
 .platforms span, .when span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
