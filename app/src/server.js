@@ -56,7 +56,8 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
     app.set('trust proxy', true);
     app.set('query parser', text => {
         const parsed = {};
-        for (const [key, value] of new URLSearchParams(text)) {
+        // Express passes null without a query string; Node 26 would parse that as a parameter named "null"
+        for (const [key, value] of new URLSearchParams(text ?? '')) {
             if (Object.hasOwn(parsed, key)) parsed[key] = [].concat(parsed[key], value);
             else Object.defineProperty(parsed, key, { value, writable: true, enumerable: true });
         }
