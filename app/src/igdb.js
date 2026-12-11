@@ -252,4 +252,18 @@ export class IgdbClient {
         }
         return videos;
     }
+
+    // Summary and media for the game modal: { summary, videos: [{ videoId, name }], images: [imageId] }
+    async gameDetails(id) {
+        const page = await this.query('games', `fields summary,videos.video_id,videos.name,screenshots.image_id,artworks.image_id,websites.url; where id = ${Number(id)};`);
+        const raw = page[0];
+        if (!raw) return null;
+        const valid = value => typeof value === 'string' && /^[\w-]+$/.test(value);
+        return {
+            summary: typeof raw.summary === 'string' ? raw.summary : null,
+            videos: (raw.videos ?? []).filter(v => valid(v?.video_id)).map(v => ({ videoId: v.video_id, name: v.name ?? null })),
+            images: [...(raw.screenshots ?? []), ...(raw.artworks ?? [])].map(i => i?.image_id).filter(valid),
+            websites: (raw.websites ?? []).map(w => w?.url).filter(url => typeof url === 'string'),
+        };
+    }
 }

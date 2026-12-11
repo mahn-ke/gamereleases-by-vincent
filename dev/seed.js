@@ -12,7 +12,33 @@ const store = openDatabase(dataDir);
 const today = dayInZone(new Date(), 'Europe/Berlin');
 const now = Math.floor(Date.now() / 1000);
 
+// Sample modal details for every game: summary, links, one trailer (Blender's freely licensed
+// "Big Buck Bunny") and eight drawn placeholder screenshots; real media only comes from IGDB
+const SAMPLE_VIDEO = 'aqz-KE-bpKQ';
+const xml = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function screenshot(name, n) {
+    const hue = (n * 41 + name.length * 17) % 360;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},70%,45%)"/><stop offset="1" stop-color="hsl(${(hue + 70) % 360},65%,22%)"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#g)"/><circle cx="${200 + n * 120}" cy="${180 + (n % 3) * 140}" r="${90 + n * 12}" fill="rgba(255,255,255,.12)"/>
+<text x="64" y="640" font-family="system-ui,sans-serif" font-size="56" font-weight="700" fill="#fff">${xml(name)}</text>
+<text x="64" y="690" font-family="system-ui,sans-serif" font-size="30" fill="rgba(255,255,255,.8)">Sample screenshot ${n} of 8</text></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+function seedDetails() {
+    for (const game of store.gamesByIds(store.searchLocal('', 1000))) {
+        store.saveGameDetails(game.id, {
+            summary: `Sample summary for ${game.name}, used to preview the game modal without IGDB access.`,
+            videos: [{ videoId: SAMPLE_VIDEO, name: 'Sample trailer (Big Buck Bunny, Blender Foundation)' }],
+            images: [1, 2, 3, 4, 5, 6, 7, 8].map(n => screenshot(game.name, n)),
+            websites: ['https://store.steampowered.com/app/0/', 'https://www.xbox.com/games/store/example', 'https://store.playstation.com/concept/0',
+                'https://discord.gg/example', 'https://www.youtube.com/@example', 'https://example.com/', 'https://example.com/presskit'],
+        });
+    }
+}
+
 if (store.getMeta('fixtures_seeded')) {
+    seedDetails();
     // Keep the live showcase live on every start
     store.upsertEvent({ id: 9000002, name: 'Xbox Games Showcase (fixture, live now)', slug: 'xbox-games-showcase-fixture', startTime: now - 600, endTime: now + 7200, updatedAt: now });
     console.log(`Fixtures already in ${dataDir}`);
@@ -70,5 +96,6 @@ for (const name of ['It Takes Another Two', 'Sundown', 'Fixture Farm Story', 'Ki
 store.setMeta('last_sync', new Date().toISOString());
 store.setMeta('last_event_sync', new Date().toISOString());
 store.setMeta('fixtures_seeded', '1');
+seedDetails();
 store.close();
 console.log(`Seeded fixtures into ${dataDir}`);

@@ -242,3 +242,113 @@ document.addEventListener('click', async (event) => {
         location.href = arrow.href;
     }
 });
+
+// Game modal: clicking a cover (or a name in month view) shows details here instead of opening IGDB;
+// Cmd/Ctrl/Shift-clicks and middle clicks still open IGDB
+const gameDialog = document.getElementById?.('game-dialog');
+const PRELOAD_TIMEOUT_MS = 8000;
+
+// Resolves once every image is loaded (or failed), so the modal opens complete
+function preloadImages(urls) {
+    return Promise.all([...new Set(urls)].map(url => new Promise(resolve => {
+        const image = new Image();
+        image.onload = image.onerror = resolve;
+        image.src = url;
+    })));
+}
+
+document.addEventListener('click', async (event) => {
+    const trigger = event.target.closest('[data-game-detail]');
+    if (!trigger || !gameDialog || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    // A spinner over the clicked cover while details and images load in the background
+    const host = trigger.closest('.mini-game')?.querySelector('.mini-cover') ?? trigger;
+    if (host.querySelector('.loading-overlay')) return;
+    const overlay = document.createElement('span');
+    overlay.className = 'loading-overlay';
+    overlay.innerHTML = '<span class="spinner"></span>';
+    host.append(overlay);
+    try {
+        const response = await fetch(`/games/${trigger.dataset.gameDetail}/detail`, { headers: { Accept: 'text/html' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const template = document.createElement('template');
+        template.innerHTML = await response.text();
+        const images = [...template.content.querySelectorAll('img')].map(image => image.src);
+        await Promise.race([preloadImages(images), new Promise(resolve => setTimeout(resolve, PRELOAD_TIMEOUT_MS))]);
+        gameDialog.replaceChildren(template.content);
+        gameDialog.showModal();
+        // Focus the dialog itself, so no control shows a focus ring after a mouse click
+        gameDialog.focus();
+    } catch (error) {
+        console.error('Loading game details failed', error);
+        location.href = trigger.href;
+    } finally {
+        overlay.remove();
+    }
+});
+
+// Media carousel: thumbnails, the ← → buttons and the arrow keys switch the stage, looping at both ends;
+// trailers load the (privacy-enhanced) YouTube player only on click
+function showMedia(dialog, index) {
+    const thumbs = [...dialog.querySelectorAll('.media-thumb')];
+    const stage = dialog.querySelector('[data-media-stage]');
+    if (!thumbs.length || !stage) return;
+    const thumb = thumbs[(index + thumbs.length) % thumbs.length];
+    for (const other of thumbs) other.classList.toggle('active', other === thumb);
+    thumb.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    stage.replaceChildren();
+    if (thumb.dataset.mediaKind === 'video') {
+        const poster = document.createElement('button');
+        poster.type = 'button';
+        poster.className = 'media-poster';
+        poster.dataset.video = thumb.dataset.mediaId;
+        poster.setAttribute('aria-label', thumb.getAttribute('aria-label'));
+        const image = document.createElement('img');
+        image.src = thumb.dataset.mediaThumb;
+        image.alt = '';
+        poster.append(image, thumb.querySelector('.play-overlay').cloneNode(true));
+        stage.append(poster);
+    } else {
+        const image = document.createElement('img');
+        image.src = thumb.dataset.mediaFull;
+        image.alt = thumb.getAttribute('aria-label');
+        stage.append(image);
+    }
+}
+
+function stepMedia(dialog, step) {
+    const thumbs = [...dialog.querySelectorAll('.media-thumb')];
+    showMedia(dialog, thumbs.findIndex(thumb => thumb.classList.contains('active')) + step);
+}
+
+document.addEventListener('click', (event) => {
+    const dialog = event.target.closest('dialog');
+    const thumb = event.target.closest('.media-thumb');
+    if (thumb && dialog) {
+        showMedia(dialog, [...dialog.querySelectorAll('.media-thumb')].indexOf(thumb));
+        return;
+    }
+    const step = event.target.closest('[data-media-step]');
+    if (step && dialog) {
+        stepMedia(dialog, Number(step.dataset.mediaStep));
+        return;
+    }
+    const poster = event.target.closest('.media-poster[data-video]');
+    if (poster) {
+        const frame = document.createElement('iframe');
+        frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(poster.dataset.video)}?autoplay=1&rel=0`;
+        frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        frame.allowFullscreen = true;
+        frame.title = poster.getAttribute('aria-label');
+        poster.replaceWith(frame);
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    if (!gameDialog?.open || !['ArrowLeft', 'ArrowRight'].includes(event.key) || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (!gameDialog.querySelector('.media-thumb')) return;
+    event.preventDefault();
+    stepMedia(gameDialog, event.key === 'ArrowLeft' ? -1 : 1);
+});
+// Closing the modal stops a playing trailer
+gameDialog?.addEventListener('close', () => { gameDialog.innerHTML = ''; });

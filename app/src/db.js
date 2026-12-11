@@ -110,6 +110,12 @@ create table if not exists event_games (
     video_id text,
     primary key (event_id, game_id)
 );
+-- Summary and media shown in the game modal, fetched from IGDB on first view
+create table if not exists game_details (
+    game_id integer primary key references games(id) on delete cascade,
+    details text not null,
+    fetched_at integer not null
+);
 create table if not exists game_popularity (
     game_id integer primary key references games(id) on delete cascade,
     visits real not null,
@@ -587,5 +593,15 @@ export class Store {
             map.get(row.game_id).push({ id: row.id, username: row.username, name: row.name });
         }
         return map;
+    }
+
+    gameDetails(gameId) {
+        const row = this.db.prepare('select details, fetched_at from game_details where game_id = ?').get(gameId);
+        return row ? { ...JSON.parse(row.details), fetchedAt: row.fetched_at } : null;
+    }
+
+    saveGameDetails(gameId, details) {
+        this.db.prepare(`insert into game_details (game_id, details, fetched_at) values (?, ?, ?)
+            on conflict(game_id) do update set details = excluded.details, fetched_at = excluded.fetched_at`).run(gameId, JSON.stringify(details), now());
     }
 }

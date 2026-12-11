@@ -57,7 +57,29 @@ find_item() {
     return 1
 }
 
-item="$(find_item)" || { echo "Could not find exactly one vault item at '$ITEM_PATH' (set VAULT_ITEM to its folder/name)." >&2; exit 1; }
+# Layout 1: the path is a folder (or collection) holding one item per variable, named TWITCH_CLIENT_ID and
+# TWITCH_CLIENT_SECRET, with the value as the password (or notes, or the first custom field)
+items_in_container() {
+    local id
+    id="$(bw list folders | jq -r --arg n "$ITEM_PATH" '.[] | select(.name == $n) | .id' | head -1)"
+    if [ -n "$id" ]; then bw list items --folderid "$id"; return; fi
+    id="$(bw list collections 2>/dev/null | jq -r --arg n "$ITEM_PATH" '.[] | select(.name == $n) | .id' | head -1)"
+    if [ -n "$id" ]; then bw list items --collectionid "$id"; return; fi
+    echo '[]'
+}
+value_of() { jq -r --arg n "$1" '[.[] | select(.name == $n)][0] | (.login.password // .notes // (.fields // [])[0].value // empty)' <<<"$container_items"; }
+container_items="$(items_in_container)"
+TWITCH_CLIENT_ID="$(value_of TWITCH_CLIENT_ID)"
+TWITCH_CLIENT_SECRET="$(value_of TWITCH_CLIENT_SECRET)"
+unset container_items
+if [ -n "$TWITCH_CLIENT_ID" ] && [ -n "$TWITCH_CLIENT_SECRET" ]; then
+    echo "Using the items TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET from the vault folder."
+    export TWITCH_CLIENT_ID TWITCH_CLIENT_SECRET
+    exec "$DIR/start.sh"
+fi
+
+# Layout 2: one item holding both values (custom fields or username/password)
+item="$(find_item)" || { echo "Found neither TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET items in the folder '$ITEM_PATH' nor a single item at that path (set VAULT_ITEM)." >&2; exit 1; }
 
 # Custom fields named like "client id" / "client secret" (e.g. TWITCH_CLIENT_ID) win; otherwise the login's username/password
 field() { jq -r --arg re "$1" '[.fields[]? | select(.name | test($re; "i")) | .value][0] // empty' <<<"$item"; }

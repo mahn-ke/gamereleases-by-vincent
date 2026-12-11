@@ -8,7 +8,7 @@ import { unsubscribeToken } from './unsubscribe.js';
 import { translator } from './i18n.js';
 import { isShowcase } from './events.js';
 import { addDays, dayInZone, estimateStart, isDay } from './time.js';
-import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage } from './views.js';
+import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage, gameDetailFragment } from './views.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SESSION_COOKIE = 'gr_session';
@@ -17,6 +17,8 @@ const CALENDAR_DAYS = 14;
 const EVENT_LOOKBACK_DAYS = 400;
 const RECENT_EVENT_DAYS = 7;
 const VIEWS = new Set(['grid', 'month']);
+const DETAILS_MAX_AGE_SECONDS = 24 * 60 * 60;
+const THUMBNAIL_CACHE_SIZE = 300;
 const VIEW_COOKIE_SECONDS = 365 * 24 * 60 * 60;
 
 // Google Calendar subscribes to public feeds via ?cid=; it takes the webcal:// form of the URL
@@ -49,7 +51,7 @@ function platformsFrom(queryValue) {
     return [...new Set(values)];
 }
 
-export function createApp({ config, store, igdb, auth, popscore = null, log = console, clock = () => new Date() }) {
+export function createApp({ config, store, igdb, auth, popscore = null, log = console, clock = () => new Date(), fetch: fetchImpl = globalThis.fetch }) {
     const app = express();
     const secureCookies = config.baseUrl.startsWith('https://');
     app.disable('x-powered-by');
@@ -66,7 +68,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
 
     app.use((req, res, next) => {
         res.set({
-            'Content-Security-Policy': "default-src 'self'; img-src 'self' https://images.igdb.com data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            'Content-Security-Policy': "default-src 'self'; img-src 'self' https://images.igdb.com data:; frame-src https://www.youtube-nocookie.com; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
             'X-Content-Type-Options': 'nosniff',
             'Referrer-Policy': 'same-origin',
         });
@@ -389,6 +391,50 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         if (!user) return invalidLink(req, res);
         store.setEmailNotifications(user.id, false);
         res.send(unsubscribePage(unsubscribeContext(req, user), user, { done: true }));
+    });
+
+    // Game modal: details are fetched from IGDB on first view and refreshed daily; stale or missing
+    // details are shown when IGDB is unreachable
+    app.get('/games/:id/detail', async (req, res) => {
+        const id = Number(req.params.id);
+        const ctx = context(req, { view: null, showFilters: false, from: null });
+        const game = Number.isInteger(id) ? store.gamesByIds([id], req.user?.id ?? null, ctx.today)[0] : null;
+        if (!game) return res.status(404).type('text').send('Unknown game');
+        let details = store.gameDetails(id);
+        if (igdb.configured && (!details || details.fetchedAt < Date.now() / 1000 - DETAILS_MAX_AGE_SECONDS)) {
+            try {
+                const fresh = await igdb.gameDetails(id);
+                if (fresh) {
+                    store.saveGameDetails(id, fresh);
+                    details = fresh;
+                }
+            } catch (error) {
+                log.warn(`Fetching details for game ${id} failed:`, error.message);
+            }
+        }
+        res.send(gameDetailFragment(ctx, game, details));
+    });
+
+    // YouTube preview images through this server, so opening a modal doesn't contact Google;
+    // the player itself only loads after clicking play
+    const thumbnails = new Map();
+    app.get('/yt/:id.jpg', async (req, res) => {
+        const id = req.params.id;
+        if (!/^[\w-]{6,20}$/.test(id)) return res.status(404).end();
+        let image = thumbnails.get(id);
+        if (!image) {
+            try {
+                const response = await fetchImpl(`https://i.ytimg.com/vi/${id}/hqdefault.jpg`);
+                if (!response.ok) return res.status(404).end();
+                image = Buffer.from(await response.arrayBuffer());
+            } catch (error) {
+                log.warn('Fetching a video preview failed:', error.message);
+                return res.status(502).end();
+            }
+            thumbnails.set(id, image);
+            if (thumbnails.size > THUMBNAIL_CACHE_SIZE) thumbnails.delete(thumbnails.keys().next().value);
+        }
+        res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' }).send(image);
     });
 
     app.get('/login', async (req, res, next) => {

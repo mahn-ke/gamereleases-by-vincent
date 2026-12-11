@@ -4,6 +4,7 @@ import { html, raw, toString } from './html.js';
 import { coverUrl } from './igdb.js';
 import { addDays, dayInZone, estimateStart } from './time.js';
 import { eventState } from './events.js';
+import { classifyLinks } from './links.js';
 
 const icon = {
     bell: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>'),
@@ -103,7 +104,7 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
         : game.day ? (showDay ? t.dayLabel(game.day, ctx.today) : null) : (showDay ? t('noDateYet') : null);
     return html`<article class="card${wide ? ' wide' : ''}">
         ${art ? html`<img class="art" src="${art}" alt="" loading="lazy">` : ''}
-        <a class="cover" href="${game.url || '#'}" target="_blank" rel="noopener">
+        <a class="cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">
             ${cover ? html`<img src="${cover}" alt="${t('cover', game.name)}" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>${t('noImage')}</span></span>`}
             ${anticipated ? html`<span class="badge">${icon.flame}${t('anticipated')}</span>` : ''}
             ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}
@@ -155,8 +156,8 @@ function miniGame(game, ctx) {
         : html`<a class="bell mini" href="/login${query({ return: ctx.path })}" title="${ctx.t('logInToRemind')}" aria-label="${label}">${icon.bell}</a>`;
     const estimate = game.day && (game.precision ?? 'day') !== 'day' ? ctx.t.estimateLabel(game.precision, game.day, { withYear: true }) : null;
     return html`<div class="mini-game${estimate ? ' estimate' : ''}"${estimate ? html` title="${ctx.t('tentativeDate')}: ${estimate}"` : ''}>
-        <a class="mini-cover" href="${game.url || '#'}" target="_blank" rel="noopener">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
-        <a class="mini-name" href="${game.url || '#'}" target="_blank" rel="noopener" title="${estimate ? `${game.name} (${estimate})` : game.name}">${game.name}</a>
+        <a class="mini-cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
+        <a class="mini-name" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}" title="${estimate ? `${game.name} (${estimate})` : game.name}">${game.name}</a>
         ${bellControl}
     </div>`;
 }
@@ -319,6 +320,7 @@ export function layout(ctx, content) {
         ${content}
     </main>
 </div>
+<dialog id="game-dialog" class="modal game-modal" tabindex="-1" aria-label="${ctx.t('gameDetails')}"></dialog>
 </body>
 </html>`);
 }
@@ -632,4 +634,56 @@ export function unsubscribePage(ctx, user, { action, done }) {
             <p>${user.email_notifications === 0 ? t('alreadyOff') : t('stopMailsFor')} <strong>${maskEmail(user.email)}</strong>.</p>
             <form method="post" action="${action}"><button type="submit">${t('unsubscribe')}</button></form></section>`;
     return layout(ctx, content);
+}
+
+// Game modal (loaded into #game-dialog): header with cover, date, platforms and bell, the summary,
+// a large media stage and a strip of trailers, screenshots and artworks
+export function gameDetailFragment(ctx, game, details) {
+    const { t } = ctx;
+    const cover = coverUrl(game.cover_image_id);
+    const tentative = game.day && game.precision && game.precision !== 'day';
+    const when = !game.day ? t('noDateYet') : tentative ? t.estimateLabel(game.precision, game.day, { withYear: true }) : t.longDate(game.day);
+    const media = [
+        ...(details?.videos ?? []).map(video => ({ kind: 'video', id: video.videoId, label: video.name || t('trailer'), thumb: `/yt/${video.videoId}.jpg` })),
+        // IGDB image IDs, or finished image URLs (the local sample data draws its own screenshots)
+        ...(details?.images ?? []).map(imageId => {
+            const url = size => /^(https:|data:image\/)/.test(imageId) ? imageId : coverUrl(imageId, size);
+            return { kind: 'image', id: imageId, label: t('screenshot'), thumb: url('t_screenshot_med'), full: url('t_1080p') };
+        }),
+    ];
+    const stage = item => item.kind === 'video'
+        ? html`<button type="button" class="media-poster" data-video="${item.id}" aria-label="${t('playTrailer', item.label)}"><img src="${item.thumb}" alt=""><span class="play-overlay">${icon.play}</span></button>`
+        : html`<img src="${item.full}" alt="${item.label}">`;
+    return toString(html`<button type="button" class="modal-close" data-close-dialog aria-label="${t('close')}">×</button>
+    <article class="game-detail">
+        <header class="game-detail-head">
+            ${cover ? html`<img class="game-detail-cover" src="${cover}" alt="${t('cover', game.name)}">` : html`<span class="game-detail-cover placeholder">${icon.pad}</span>`}
+            <div class="game-detail-meta">
+                <h2>${game.name}</h2>
+                <p class="when${tentative ? ' est' : ''}">${icon.calendar}<span>${when}</span></p>
+                <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || t('platformsTba')}</span></p>
+                <div class="actions">${bell(game, ctx)}${friendAvatars(game, ctx)}${game.url ? html`<a class="igdb-link" href="${game.url}" target="_blank" rel="noopener">${t('viewOnIgdb')}</a>` : ''}</div>
+            </div>
+        </header>
+        ${details?.summary ? html`<p class="game-detail-summary">${details.summary}</p>` : ''}
+        ${gameLinks(classifyLinks(details?.websites ?? []), t)}
+        ${media.length ? html`<div class="media-carousel">
+            <div class="media-stage" data-media-stage>${stage(media[0])}</div>
+            ${media.length > 1 ? html`<button type="button" class="media-step previous" data-media-step="-1" aria-label="${t('previousMedia')}">←</button><button type="button" class="media-step next" data-media-step="1" aria-label="${t('nextMedia')}">→</button>` : ''}
+        </div>
+        ${media.length > 1 ? html`<div class="media-strip">${media.map((item, i) => html`<button type="button" class="media-thumb${i === 0 ? ' active' : ''}" data-media-kind="${item.kind}" data-media-id="${item.id}" data-media-full="${item.full ?? ''}" data-media-thumb="${item.thumb}" aria-label="${item.label}">
+            <img src="${item.thumb}" alt="" loading="lazy">${item.kind === 'video' ? html`<span class="play-overlay small">${icon.play}</span>` : ''}</button>`)}</div>` : ''}` : html`<p class="empty">${details ? t('noMedia') : t('detailsUnavailable')}</p>`}
+    </article>`);
+}
+
+// Store, community and other links of a game, as named buttons in the platforms' colours
+function gameLinks(links, t) {
+    if (!links.length) return '';
+    const label = link => link.label ?? t(link.kind === 'press' ? 'pressKit' : 'officialWebsite');
+    const row = (group, title) => {
+        const entries = links.filter(link => link.group === group);
+        return entries.length ? html`<div class="link-row"><span class="link-row-title">${title}</span>${entries.map(link =>
+            html`<a class="game-link link-${link.kind}" href="${link.url}" target="_blank" rel="noopener noreferrer">${label(link)}</a>`)}</div>` : '';
+    };
+    return html`<section class="game-links" aria-label="${t('links')}">${row('store', t('linksStores'))}${row('community', t('linksCommunity'))}${row('other', t('linksOther'))}</section>`;
 }
