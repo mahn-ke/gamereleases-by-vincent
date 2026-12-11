@@ -16,12 +16,12 @@
 <body>
 <main>
     <h1>Local test SSO</h1>
-    <p>Pick a test user. No password; local development only. Alice has English set in her account, Bob has no language set and gets the default (German).</p>
+    <p>Pick a test user. No password; local development only. Alice is an admin and has English set in her account, Bob has no language set and gets the default (German).</p>
     <!-- The mock server reads `username` as the subject and adds the `claims` JSON to the tokens -->
     <form method="post">
         <input type="hidden" name="username" value="alice">
-        <input type="hidden" name="claims" value='{"preferred_username": "alice", "name": "Alice Example", "email": "alice@example.test", "locale": "en"}'>
-        <button type="submit">Sign in as Alice (alice)</button>
+        <input type="hidden" name="claims" value='{"preferred_username": "alice", "name": "Alice Example", "email": "alice@example.test", "locale": "en", "resource_access": {"realm-management": {"roles": ["manage-realm"]}}}'>
+        <button type="submit">Sign in as Alice (alice, admin)</button>
     </form>
     <form method="post">
         <input type="hidden" name="username" value="bob">

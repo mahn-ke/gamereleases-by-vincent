@@ -190,6 +190,27 @@ if (popularity) {
     if (!document.hidden) update();
 }
 
+// Admin page: refresh the sync panels every 2 seconds while a sync runs, every 15 seconds otherwise
+const adminStatus = document.querySelector('[data-admin-status]');
+if (adminStatus) {
+    let timer;
+    const poll = async () => {
+        clearTimeout(timer);
+        if (document.hidden) return;
+        try {
+            const response = await fetch('/api/admin/status.html', { cache: 'no-store' });
+            if ([401, 403].includes(response.status)) return;
+            if (response.ok) adminStatus.innerHTML = await response.text();
+        } catch (failure) {
+            console.error('Admin status failed', failure);
+        }
+        const running = adminStatus.querySelector('[data-running="1"]');
+        timer = setTimeout(poll, running ? 2000 : 15000);
+    };
+    timer = setTimeout(poll, adminStatus.querySelector('[data-running="1"]') ? 2000 : 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+}
+
 // Live events: reload once a minute while the tab is visible to pick up new reveals
 const live = document.querySelector('[data-live-refresh]');
 if (live) {

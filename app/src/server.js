@@ -7,8 +7,8 @@ import { buildCalendar } from './ics.js';
 import { unsubscribeToken } from './unsubscribe.js';
 import { translator } from './i18n.js';
 import { isShowcase } from './events.js';
-import { addDays, dayInZone, estimateStart, isDay } from './time.js';
-import { calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage, gameDetailFragment } from './views.js';
+import { addDays, dayInZone, estimateStart, isDay, timestampInZone } from './time.js';
+import { adminPage, adminStatusFragment, calendarPage, eventPage, eventsPage, hotPage, messagePage, peoplePage, profilePage, searchPage, unsubscribePage, gameDetailFragment } from './views.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const SESSION_COOKIE = 'gr_session';
@@ -51,7 +51,7 @@ function platformsFrom(queryValue) {
     return [...new Set(values)];
 }
 
-export function createApp({ config, store, igdb, auth, popscore = null, log = console, clock = () => new Date(), fetch: fetchImpl = globalThis.fetch }) {
+export function createApp({ config, store, igdb, auth, popscore = null, sync = null, events = null, log = console, clock = () => new Date(), fetch: fetchImpl = globalThis.fetch }) {
     const app = express();
     const secureCookies = config.baseUrl.startsWith('https://');
     app.disable('x-powered-by');
@@ -258,6 +258,38 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
         res.json({ username: target.username, enabled: req.body.enabled });
     });
 
+    // Admin page: sync state and progress, row counts and the popularity refresh
+    const systemStatus = () => {
+        const at = value => timestampInZone(value, config.timeZone);
+        const syncState = sync?.status() ?? { configured: igdb.configured, running: false, progress: null, lastSync: store.getMeta('last_sync'), lastResult: null, lastError: null, nextRun: null };
+        const eventState = events?.status() ?? { configured: igdb.configured, running: false, progress: null, lastSync: store.getMeta('last_event_sync') };
+        return {
+            sync: { ...syncState, lastSync: at(syncState.lastSync), nextRun: at(syncState.nextRun),
+                progress: syncState.progress && { ...syncState.progress, startedAt: at(syncState.progress.startedAt) },
+                lastError: syncState.lastError && { ...syncState.lastError, at: at(syncState.lastError.at) } },
+            events: { ...eventState, lastSync: at(eventState.lastSync) },
+            counts: store.systemCounts(),
+            sso: auth.configured,
+            uptimeSeconds: Math.round(process.uptime()),
+        };
+    };
+    app.get('/admin', (req, res) => {
+        if (!requireUser(req, res)) return;
+        if (!req.isAdmin) return message(req, res, 403, 'adminOnly', 'adminOnlyText', { view: 'admin' });
+        const ctx = context(req, { view: 'admin', showFilters: false, from: null });
+        ctx.title = ctx.topTitle = ctx.t('admin');
+        res.send(adminPage(ctx, systemStatus(), popscore?.status() ?? null));
+    });
+    app.use('/api/admin', (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        if (!req.user) return res.status(401).json({ error: 'Log in required' });
+        if (!req.isAdmin) return res.status(403).json({ error: 'Realm administration role required; log in again if your role or token changed.' });
+        next();
+    });
+    app.get('/api/admin/status', (req, res) => res.json(systemStatus()));
+    // The status panels as HTML, polled by the admin page
+    app.get('/api/admin/status.html', (req, res) => res.type('html').send(adminStatusFragment(systemStatus())));
+
     app.use('/api/popscore', (req, res, next) => {
         res.set('Cache-Control', 'no-store');
         if (!req.user) return res.status(401).json({ error: 'Log in required' });
@@ -348,7 +380,6 @@ export function createApp({ config, store, igdb, auth, popscore = null, log = co
             mailUser,
             accountUrl: own && auth.configured ? auth.accountUrl(profilePath) : null,
             adminUrl: !own && mailUser && auth.configured ? auth.adminUserUrl(mailUser.sub) : null,
-            popscore: own && req.isAdmin ? popscore?.status() : null,
             calendarRegenerated: own && req.query.calendar === 'new',
             // Who follows someone is only visible to them and to admins
             followers: own || req.isAdmin ? store.followers(profile.id) : null,

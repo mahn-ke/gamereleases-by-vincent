@@ -24,6 +24,7 @@ const icon = {
     cards: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3Zm10 0h8v8h-8ZM3 13h8v8H3Zm10 0h8v8h-8Z"/></svg>'),
     month: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2ZM5 9h3v3H5Zm5 0h4v3h-4Zm6 0h3v3h-3ZM5 14h3v3H5Zm5 0h4v3h-4Zm6 0h3v3h-3Z"/></svg>'),
     live: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/></svg>'),
+    shield: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5Zm-1.2 13.6-3.5-3.5 1.4-1.4 2.1 2.1 4.6-4.6 1.4 1.4Z"/></svg>'),
     user: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5c0-3-4-5.5-9-5.5Z"/></svg>'),
 };
 
@@ -107,13 +108,15 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
     const tentative = game.day && game.precision && game.precision !== 'day';
     const dayText = tentative ? t.estimateLabel(game.precision, game.day, { withYear: true })
         : game.day ? (showDay ? t.dayLabel(game.day, ctx.today) : null) : (showDay ? t('noDateYet') : null);
+    const coverLink = (className, image, badges) => html`<a class="${className}" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">
+            ${image ? html`<img src="${image}" alt="${t('cover', game.name)}" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>${t('noImage')}</span></span>`}
+            ${badges ? html`${anticipated ? html`<span class="badge">${icon.flame}${t('anticipated')}</span>` : ''}
+            ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}` : ''}
+        </a>`;
+    // Featured cards: the artwork with the badges, and the cover to its right at the same height
     return html`<article class="card${wide ? ' wide' : ''}">
-        ${art ? html`<img class="art" src="${art}" alt="" loading="lazy">` : ''}
-        <a class="cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">
-            ${cover ? html`<img src="${cover}" alt="${t('cover', game.name)}" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>${t('noImage')}</span></span>`}
-            ${anticipated ? html`<span class="badge">${icon.flame}${t('anticipated')}</span>` : ''}
-            ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}
-        </a>
+        ${art ? html`<div class="feature-media">${coverLink('cover art', art, true)}${cover ? coverLink('cover', cover, false) : ''}</div>`
+            : coverLink('cover', cover, true)}
         <div class="meta">
             <h3><span>${game.name}</span></h3>
             <p class="platforms">${icon.pad}<span>${platformList(game, t)}</span></p>
@@ -130,7 +133,11 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
 function grid(games, ctx, options = {}) {
     // The two most anticipated releases of a day get the wide treatment, like the featured row
     const featured = options.feature ? new Set(games.filter(g => g.hypes >= ANTICIPATED_HYPES && g.art_image_id && (g.precision ?? 'day') === 'day').slice(0, 2).map(g => g.id)) : new Set();
-    return html`<div class="grid">${games.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay, numbered: options.numbered }))}</div>`;
+    // They get their own row first; the normal covers continue below
+    const cards = list => list.map(game => card(game, ctx, { wide: featured.has(game.id), showDay: options.showDay, numbered: options.numbered }));
+    if (!featured.size) return html`<div class="grid">${cards(games)}</div>`;
+    const rest = games.filter(g => !featured.has(g.id));
+    return html`<div class="grid featured">${cards(games.filter(g => featured.has(g.id)))}</div>${rest.length ? html`<div class="grid">${cards(rest)}</div>` : ''}`;
 }
 
 // Card/month switch; `scope` is 'profile' or 'discovery', each saved separately
@@ -331,6 +338,7 @@ function sidebar(ctx) {
             <div class="group-title small">${t('account')}</div>
             ${ctx.user ? html`
                 <a class="nav${ctx.view === 'profile' ? ' active' : ''}" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user, 'small')}<span>${ctx.user.username}</span></a>
+                ${ctx.isAdmin ? nav('/admin', t('admin'), icon.shield, ctx.view === 'admin') : ''}
                 <form method="post" action="/logout"><button class="nav linkish" type="submit">${icon.user}<span>${t('logOut')}</span></button></form>`
             : html`<a class="nav" href="/login${query({ return: ctx.path })}">${icon.user}<span>${t('logIn')}</span></a>`}
         </div>
@@ -348,11 +356,12 @@ function tabbar(ctx) {
         ${tab('/search', t('search'), icon.search, ctx.view === 'search')}
         ${tab('/people', t('people'), icon.people, ctx.view === 'people')}
         ${ctx.user
-            ? html`<button type="button" class="tab${ctx.view === 'profile' ? ' active' : ''}" data-open-dialog="account-sheet" aria-haspopup="dialog">${avatar(ctx.user, 'small')}<span>${t('account')}</span></button>`
+            ? html`<button type="button" class="tab${['profile', 'admin'].includes(ctx.view) ? ' active' : ''}" data-open-dialog="account-sheet" aria-haspopup="dialog">${avatar(ctx.user, 'small')}<span>${t('account')}</span></button>`
             : tab(`/login${query({ return: ctx.path })}`, t('logIn'), icon.user, false)}
     </nav>
     ${ctx.user ? html`<dialog id="account-sheet" class="modal sheet" aria-label="${t('account')}">
         <a class="sheet-item" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user)}<span>${ctx.user.username}</span></a>
+        ${ctx.isAdmin ? html`<a class="sheet-item" href="/admin">${icon.shield}<span>${t('admin')}</span></a>` : ''}
         <form method="post" action="/logout"><button class="sheet-item" type="submit">${icon.user}<span>${t('logOut')}</span></button></form>
     </dialog>` : ''}`;
 }
@@ -484,7 +493,7 @@ function mailPanel(ctx, user, { action, apiUrl, returnTo, accountUrl = null, adm
     </section>`;
 }
 
-// Admin-only IGDB popularity refresh, on the admin's own profile
+// Admin-only IGDB popularity refresh, on the admin page
 function popscorePanel(popscore) {
     return html`<section class="panel" data-popscore>
         <h2>[ADMIN] IGDB popularity refresh <span data-popscore-busy hidden aria-label="Running" class="spinner"></span></h2>
@@ -554,7 +563,7 @@ function releasedGames(games) {
         .map(game => ({ ...game, day: game.past_day, precision: 'day' }));
 }
 
-export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl, mailUser = null, accountUrl = null, adminUrl = null, popscore = null, calendarRegenerated = false, followers = null }) {
+export function profilePage(ctx, profile, games, { own, following, shared, icsUrl, googleCalendarUrl, mailUser = null, accountUrl = null, adminUrl = null, calendarRegenerated = false, followers = null }) {
     const { t } = ctx;
     const path = `/u/${encodeURIComponent(profile.username)}`;
     const name = profile.username;
@@ -607,7 +616,6 @@ export function profilePage(ctx, profile, games, { own, following, shared, icsUr
                 <button type="submit" class="danger">${t('newAddressConfirm')}</button>
             </form>
         </dialog>` : ''}
-        ${own && popscore ? popscorePanel(popscore) : ''}
         ${mailUser ? mailPanel(ctx, mailUser, { action: `${path}/notifications`, apiUrl: `/api/users/${encodeURIComponent(profile.username)}/notifications`, returnTo: path, accountUrl, adminView: !own, adminUrl }) : ''}
         ${following.length ? html`<section class="following"><h2>${t(own ? 'followsOwn' : 'followsOther')}</h2><div class="chips">${following.map(person =>
             html`<a class="person-chip" href="/u/${encodeURIComponent(person.username)}">${avatar(person, 'small')}<span>${person.username}</span></a>`)}</div></section>` : ''}
@@ -686,6 +694,59 @@ export function eventPage(ctx, event, games, { nowUnix }) {
             : html`<p class="empty">${state === 'upcoming' ? t('noGamesAnnounced') : t('igdbListsNone')}</p>`}`;
     return layout(ctx, content);
 }
+
+// Admin page: everything below the popularity refresh is re-rendered by /admin/status while running
+export function adminPage(ctx, status, popscore) {
+    return layout(ctx, html`
+        <div data-admin-status>${adminStatus(status)}</div>
+        ${popscore ? popscorePanel(popscore) : ''}`);
+}
+
+export function adminStatus({ sync, events, counts, sso, uptimeSeconds }) {
+    const number = n => n == null ? '?' : n.toLocaleString('en-US');
+    const progressBar = (value, max, label) => max ? html`<progress max="${max}" value="${value}" aria-label="${label}"></progress>` : '';
+    const syncPhases = { window: 'Fetching games releasing in the sync window', saving: 'Saving games', tracked: 'Refreshing tracked games' };
+    const p = sync.progress;
+    const syncLine = !sync.configured ? 'IGDB is not configured (TWITCH_CLIENT_ID / TWITCH_CLIENT_SECRET)'
+        : p ? `${syncPhases[p.phase] || p.phase}${p.phase === 'window' ? `: ${number(p.fetched)} of ${number(p.total)} games` : ''}`
+        : 'Idle';
+    const ep = events.progress;
+    const eventLine = !events.configured ? 'IGDB is not configured' : events.running ? (ep ? `Syncing showcases: ${ep.done} of ${ep.total}` : 'Fetching the event list') : 'Idle';
+    const uptime = `${Math.floor(uptimeSeconds / 86400)}d ${Math.floor(uptimeSeconds % 86400 / 3600)}h ${Math.floor(uptimeSeconds % 3600 / 60)}m`;
+    return html`<section class="panel admin-panel" data-running="${sync.running || events.running ? '1' : '0'}">
+            <h2>[ADMIN] IGDB release sync ${sync.running ? html`<span aria-label="Running" class="spinner"></span>` : ''}</h2>
+            <p role="status">${syncLine}${p?.startedAt ? ` (started ${p.startedAt})` : ''}</p>
+            ${p?.phase === 'window' ? progressBar(p.fetched, p.total, 'Games fetched') : ''}
+            <p>Last completed: ${sync.lastSync || 'Never'}${sync.lastResult ? ` · ${number(sync.lastResult.games)} games in window, ${number(sync.lastResult.tracked)} tracked refreshed` : ''}</p>
+            ${sync.nextRun ? html`<p>Next sync: ${sync.nextRun}</p>` : ''}
+            ${sync.lastError ? html`<p class="admin-error" role="alert">Last run failed at ${sync.lastError.at}: ${sync.lastError.message}</p>` : ''}
+        </section>
+        <section class="panel admin-panel">
+            <h2>[ADMIN] Showcase events ${events.running ? html`<span aria-label="Running" class="spinner"></span>` : ''}</h2>
+            <p role="status">${eventLine}</p>
+            ${ep ? progressBar(ep.done, ep.total, 'Events synced') : ''}
+            <p>Last completed: ${events.lastSync || 'Never'}</p>
+        </section>
+        <section class="panel admin-panel">
+            <h2>[ADMIN] System</h2>
+            <dl class="admin-counts">
+                <dt>Games</dt><dd>${number(counts.games)}</dd>
+                <dt>Release dates</dt><dd>${number(counts.releases)}</dd>
+                <dt>With popularity</dt><dd>${number(counts.popularity)}</dd>
+                <dt>Cached details</dt><dd>${number(counts.details)}</dd>
+                <dt>Events</dt><dd>${number(counts.events)}</dd>
+                <dt>Users</dt><dd>${number(counts.users)}</dd>
+                <dt>Active sessions</dt><dd>${number(counts.sessions)}</dd>
+                <dt>Reminders</dt><dd>${number(counts.reminders)}</dd>
+                <dt>Follows</dt><dd>${number(counts.follows)}</dd>
+                <dt>IGDB</dt><dd>${sync.configured ? 'Configured' : 'Not configured'}</dd>
+                <dt>SSO</dt><dd>${sso ? 'Configured' : 'Not configured'}</dd>
+                <dt>Uptime</dt><dd>${uptime}</dd>
+            </dl>
+        </section>`;
+}
+
+export const adminStatusFragment = status => toString(adminStatus(status));
 
 export function messagePage(ctx, title, message, status) {
     return layout({ ...ctx, title }, html`<section class="panel"><h2>${title}</h2><p>${message}</p>${status === 401 ? html`<p><a class="button" href="/login${query({ return: ctx.path })}">${ctx.t('logIn')}</a></p>` : ''}</section>`);

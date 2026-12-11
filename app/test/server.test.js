@@ -39,9 +39,12 @@ test('calendar lists releases from the requested day with escaped names', async 
     const page = await (await ctx.request('/?from=2026-11-14')).text();
     assert.match(page, /Ova Magica/);
     assert.match(page, /PlayStation 5 \/ Xbox Series X/);
-    assert.match(page, /https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_big\/co1\.jpg/);
+    assert.match(page, /https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_big\/co2\.jpg/);
+    assert.match(page, /class="cover art"[^>]*>\s*<img src="https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_screenshot_big\/sc1\.jpg"/); // featured: artwork only
+    assert.match(page, /<div class="feature-media"><a class="cover art"[^>]*>(?:(?!<\/a>).)*sc1\.jpg(?:(?!<\/a>).)*Anticipated(?:(?!<\/div>).)*<a class="cover"[^>]*>\s*<img src="[^"]*t_cover_big\/co1\.jpg"/s); // artwork with badge, cover beside it
     assert.match(page, /youtube\.com\/watch\?v=vid1/);
     assert.match(page, /class="card wide"/); // anticipated with artwork
+    assert.match(page, /<div class="grid featured">(?:(?!<div class="grid">).)*Ova Magica(?:(?!<div class="grid featured">).)*<div class="grid">(?:(?!<\/section>).)*Warhammer Survivors/s, 'featured row first, normal covers below');
     assert.match(page, /&lt;script&gt;alert\(1\)&lt;\/script&gt; Remastered/);
     assert.doesNotMatch(page, /<script>alert/);
     assert.match(page, /href="\/login\?return=/); // logged-out bells link to login
@@ -399,11 +402,12 @@ test('admin-only widget and APIs expose asynchronous progress and cancellation, 
     const normal = ctx.session(ctx.bob);
     const expired = ctx.session(ctx.alice, Math.floor(Date.now() / 1000) - 1);
     for (const cookie of [normal, expired]) {
-        const page = await (await ctx.request(cookie === normal ? '/u/bob' : '/u/alice', { cookie })).text();
-        assert.doesNotMatch(page, /data-popscore/);
+        const response = await ctx.request('/admin', { cookie });
+        assert.equal(response.status, 403);
+        assert.doesNotMatch(await response.text(), /data-popscore|href="\/admin"/);
     }
-    assert.doesNotMatch(await (await ctx.request('/u/bob', { cookie: admin })).text(), /data-popscore/, 'only on the admin\'s own profile');
-    const page = await (await ctx.request('/u/alice', { cookie: admin })).text();
+    assert.doesNotMatch(await (await ctx.request('/u/alice', { cookie: admin })).text(), /data-popscore/, 'moved from the profile to the admin page');
+    const page = await (await ctx.request('/admin', { cookie: admin })).text();
     assert.match(page, /data-popscore/);
     assert.match(page, /Next refresh: .*07:00:00 Europe\/Berlin/);
     for (const [path, method] of [['/api/popscore', 'GET'], ['/api/popscore/start', 'POST'], ['/api/popscore/cancel', 'POST']]) {
@@ -423,4 +427,60 @@ test('admin-only widget and APIs expose asynchronous progress and cancellation, 
     assert.equal(activeSignal.aborted, true);
     if (ctx.popscore.running) await ctx.popscore.running;
     assert.equal(ctx.popscore.status().job.state, 'canceled');
+});
+
+test('Admin page: linked in the account menu for admins only, with sync status and counts', async t => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const admin = ctx.session(ctx.alice, Math.floor(Date.now() / 1000) + 3600);
+    const normal = ctx.session(ctx.bob);
+    assert.equal((await ctx.request('/admin')).status, 401, 'signed out without SSO');
+    const normalPage = await ctx.request('/admin', { cookie: normal });
+    assert.equal(normalPage.status, 403);
+    assert.doesNotMatch(await (await ctx.request('/', { cookie: normal })).text(), /href="\/admin"/);
+    const home = await (await ctx.request('/', { cookie: admin })).text();
+    assert.match(home, /href="\/u\/alice"(?:(?!<\/div>).)*href="\/admin"(?:(?!<\/div>).)*action="\/logout"/s, 'between username and logout');
+    const page = await (await ctx.request('/admin', { cookie: admin })).text();
+    assert.match(page, /data-admin-status/);
+    assert.match(page, /IGDB is not configured/);
+    assert.match(page, /<dt>Games<\/dt><dd>\d+<\/dd>/);
+    for (const path of ['/api/admin/status', '/api/admin/status.html']) {
+        assert.equal((await ctx.request(path)).status, 401);
+        assert.equal((await ctx.request(path, { cookie: normal })).status, 403);
+        assert.equal((await ctx.request(path, { cookie: admin })).status, 200);
+    }
+    const status = await (await ctx.request('/api/admin/status', { cookie: admin })).json();
+    assert.equal(status.sync.running, false);
+    assert.equal(typeof status.counts.games, 'number');
+    assert.match(await (await ctx.request('/api/admin/status.html', { cookie: admin })).text(), /IGDB release sync/);
+});
+
+test('Admin page shows a running sync with its progress', async t => {
+    const { Sync } = await import('../src/sync.js');
+    let release;
+    const igdb = {
+        configured: true,
+        gamesReleasingBetween: async (from, to, onProgress) => {
+            onProgress({ fetched: 500, total: 1234 });
+            await new Promise(resolve => { release = resolve; });
+            return [];
+        },
+        gamesByIds: async () => [],
+    };
+    const { store, alice } = seededStore();
+    const sync = new Sync({ store, igdb, config: testConfig(), log: quiet });
+    const app = createApp({ config: testConfig(), store, igdb, auth: { configured: false }, sync, log: quiet });
+    const server = app.listen(0);
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const running = sync.run();
+    const cookie = `gr_session=${store.createSession(alice.id, null, 3600, Math.floor(Date.now() / 1000) + 3600)}`;
+    const html = await (await fetch(`http://127.0.0.1:${server.address().port}/api/admin/status.html`, { headers: { cookie } })).text();
+    assert.match(html, /data-running="1"/);
+    assert.match(html, /500 of 1,234 games/);
+    assert.match(html, /<progress max="1234" value="500"/);
+    release();
+    await running;
+    assert.equal(sync.status().running, false);
+    assert.deepEqual(sync.status().lastResult, { games: 0, tracked: 0 });
 });

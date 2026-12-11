@@ -198,13 +198,17 @@ export class IgdbClient {
         return [...scores.values()];
     }
 
-    // Games with at least one release date inside [fromUnix, toUnix)
-    async gamesReleasingBetween(fromUnix, toUnix) {
+    // Games with at least one release date inside [fromUnix, toUnix); onProgress({ fetched, total })
+    // reports each page, with total from IGDB's count (null when that request fails)
+    async gamesReleasingBetween(fromUnix, toUnix, onProgress = () => {}) {
+        const where = `where release_dates.date >= ${fromUnix} & release_dates.date < ${toUnix};`;
+        const total = await this.query('games/count', where).then(r => Number.isInteger(r?.count) ? r.count : null, () => null);
         const games = [];
+        onProgress({ fetched: 0, total });
         for (let offset = 0; ; offset += PAGE_SIZE) {
-            const page = await this.query('games',
-                `fields ${GAME_FIELDS}; where release_dates.date >= ${fromUnix} & release_dates.date < ${toUnix}; sort id asc; limit ${PAGE_SIZE}; offset ${offset};`);
+            const page = await this.query('games', `fields ${GAME_FIELDS}; ${where} sort id asc; limit ${PAGE_SIZE}; offset ${offset};`);
             games.push(...page.map(mapGame));
+            onProgress({ fetched: games.length, total });
             if (page.length < PAGE_SIZE) return games;
         }
     }

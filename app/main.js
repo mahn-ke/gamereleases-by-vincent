@@ -23,7 +23,7 @@ store.applyDefaultFollows(config.defaultFollows);
 if (!auth.configured) console.warn('SSO is not configured (OAUTH_URL / OAUTH_CLIENT_ID / OAUTH_CLIENT_SECRET); login is disabled');
 else auth.provider().catch(error => console.warn('SSO discovery failed; retrying on next login:', error.message));
 
-const server = createApp({ config, store, igdb, auth, popscore }).listen(config.port, () => {
+const server = createApp({ config, store, igdb, auth, popscore, sync, events }).listen(config.port, () => {
     console.log(`Listening on :${config.port} as ${config.baseUrl}`);
 });
 sync.start();

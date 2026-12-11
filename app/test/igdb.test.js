@@ -52,11 +52,16 @@ test('IgdbClient authenticates once, paginates and sends Apicalypse queries', as
     const pages = [Array.from({ length: 500 }, (_, i) => ({ id: i + 1, name: `Game ${i + 1}` })), [{ id: 501, name: 'Last' }]];
     const fetch = fakeFetch((url) => {
         if (url.startsWith('https://id.twitch.tv')) return { body: { access_token: 'tok', expires_in: 3600 } };
+        if (url.endsWith('/games/count')) return { body: { count: 501 } };
         return { body: pages.shift() };
     });
     const client = new IgdbClient({ clientId: 'cid', clientSecret: 'secret', fetch, sleep: async () => {} });
-    const games = await client.gamesReleasingBetween(100, 200);
+    const progress = [];
+    const games = await client.gamesReleasingBetween(100, 200, p => progress.push(p));
     assert.equal(games.length, 501);
+    assert.deepEqual(progress, [{ fetched: 0, total: 501 }, { fetched: 500, total: 501 }, { fetched: 501, total: 501 }]);
+    const countCall = fetch.calls.find(c => c.url === 'https://api.igdb.com/v4/games/count');
+    assert.match(countCall.options.body, /^where release_dates\.date >= 100 & release_dates\.date < 200;$/);
     const tokenCalls = fetch.calls.filter(c => c.url.startsWith('https://id.twitch.tv'));
     assert.equal(tokenCalls.length, 1);
     assert.match(tokenCalls[0].url, /grant_type=client_credentials/);

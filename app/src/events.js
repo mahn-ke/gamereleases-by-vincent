@@ -117,18 +117,25 @@ export class EventSync {
             if (!this.igdb.configured) return 0;
             const events = (await this.igdb.events(this.since)).filter(event => isShowcase(event.name));
             let changed = 0;
+            this.progress = { done: 0, total: events.length };
             for (const event of events) {
                 try {
                     if (await this.save(event)) changed++;
                 } catch (error) {
                     this.log.error(`Syncing event ${event.name} failed:`, error.message);
                 }
+                this.progress = { done: this.progress.done + 1, total: events.length };
             }
             this.store.setMeta('last_event_sync', this.clock().toISOString());
             this.log.info(`IGDB events: ${events.length} recent or upcoming, ${changed} updated`);
             return changed;
-        })().finally(() => { this.running = null; });
+        })().finally(() => { this.running = null; this.progress = null; });
         return this.running;
+    }
+
+    // For the admin page
+    status() {
+        return { configured: this.igdb.configured, running: Boolean(this.running), progress: this.progress ?? null, lastSync: this.store.getMeta('last_event_sync') };
     }
 
     // One request for the event plus at most one for trailers and one for new games per

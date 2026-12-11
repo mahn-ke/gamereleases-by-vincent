@@ -187,6 +187,18 @@ export class Store {
         this.db.close();
     }
 
+    // Row counts for the admin page
+    systemCounts() {
+        const count = table => this.db.prepare(`select count(*) as n from ${table}`).get().n;
+        const now = Math.floor(Date.now() / 1000);
+        return {
+            games: count('games'), releases: count('releases'), events: count('events'),
+            users: count('users'), reminders: count('reminders'), follows: count('follows'),
+            sessions: this.db.prepare('select count(*) as n from sessions where expires_at > ?').get(now).n,
+            popularity: count('game_popularity'), details: count('game_details'),
+        };
+    }
+
     getMeta(key) {
         return this.db.prepare('select value from meta where key = ?').get(key)?.value ?? null;
     }
