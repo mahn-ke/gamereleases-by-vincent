@@ -81,17 +81,22 @@ function bell(game, ctx) {
     return html`<button type="button" class="bell${game.reminded ? ' on' : ''}" data-game="${game.id}" aria-pressed="${game.reminded ? 'true' : 'false'}" title="${label}" aria-label="${label}">${icon.bell}</button>`;
 }
 
-// Avatars of people the viewer follows who also track this game
-const FRIEND_AVATARS = 4;
+// People the viewer follows who also track this game: the first one's avatar, and with more a faded
+// "+N" avatar tucked behind it; tapping either opens the full list in a popover (absolute, so nothing around it moves)
+// Platform list, or an italic "Unknown"
+function platformList(game, t) {
+    return game.platforms.length ? game.platforms.join(' / ') : html`<em>${t('platformsUnknown')}</em>`;
+}
+
 function friendAvatars(game, ctx) {
     const friends = ctx.friendsByGame?.get(game.id) ?? [];
     if (!friends.length) return '';
-    const names = friends.map(friend => friend.username).join(', ');
-    const extra = friends.length - FRIEND_AVATARS;
-    return html`<span class="friends" title="${ctx.t('alsoFollowing', names)}" aria-label="${ctx.t('alsoFollowing', names)}">
-        ${friends.slice(0, FRIEND_AVATARS).map(friend => html`<a href="/u/${encodeURIComponent(friend.username)}" title="${friend.username}">${avatar(friend, 'small')}</a>`)}
-        ${extra > 0 ? html`<span class="avatar small more-friends">+${extra}</span>` : ''}
-    </span>`;
+    const label = ctx.t('alsoFollowing', friends.map(friend => friend.username).join(', '));
+    const [first, second] = friends;
+    return html`<details class="friends">
+        <summary title="${label}" aria-label="${label}">${avatar(first, 'small')}${second ? html`<span class="avatar small more-friends hue-${avatarHue(second.username)}" aria-hidden="true">+${friends.length - 1}</span>` : ''}</summary>
+        <span class="friends-list">${friends.map(friend => html`<a class="friends-person" href="/u/${encodeURIComponent(friend.username)}">${avatar(friend, 'small')}<span>${friend.username}</span></a>`)}</span>
+    </details>`;
 }
 
 function card(game, ctx, { wide = false, showDay = false, numbered = false } = {}) {
@@ -111,7 +116,7 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
         </a>
         <div class="meta">
             <h3><span>${game.name}</span></h3>
-            <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || t('platformsTba')}</span></p>
+            <p class="platforms">${icon.pad}<span>${platformList(game, t)}</span></p>
             ${dayText ? html`<p class="when${tentative ? ' est' : ''}"${tentative ? html` title="${t('tentativeDate')}"` : ''}>${icon.calendar}<span>${dayText}</span></p>` : ''}
             <div class="actions">
                 ${game.video_id ? html`<a class="play" href="https://www.youtube.com/watch?v=${game.video_id}" target="_blank" rel="noopener" title="${t('watchTrailer')}" aria-label="${t('watchTrailerOf', game.name)}">${icon.play}</a>` : html`<span class="play disabled" aria-hidden="true">${icon.play}</span>`}
@@ -160,6 +165,25 @@ function miniGame(game, ctx) {
         <a class="mini-name" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}" title="${estimate ? `${game.name} (${estimate})` : game.name}">${game.name}</a>
         ${bellControl}
     </div>`;
+}
+
+// Agenda (phones): one row per game under its day, or under its estimate ("Vsl. Q1 2027")
+function agendaRow(game, ctx) {
+    const cover = coverUrl(game.cover_image_id, 't_cover_small');
+    return html`<div class="agenda-row">
+        <a class="agenda-cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
+        <a class="agenda-name" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}"><strong>${game.name}</strong><small>${platformList(game, ctx.t)}</small></a>
+        ${friendAvatars(game, ctx)}
+        ${bell(game, ctx)}
+    </div>`;
+}
+
+function agenda(groups, ctx) {
+    if (!groups.length) return html`<p class="agenda-empty">${ctx.t('noGamesThisMonth')}</p>`;
+    return html`<div class="agenda">${groups.map(group => group.month ? html`<h3 class="agenda-month">${group.month}</h3>` : html`<section class="agenda-group">
+        ${group.label ? html`<h4 class="agenda-date${group.today ? ' today' : ''}${group.estimate ? ' estimate' : ''}">${group.label}</h4>` : ''}
+        ${group.games.map(game => agendaRow(game, ctx))}
+    </section>`)}</div>`;
 }
 
 // Month grids (Monday first) with each game on its release day. Estimated dates (month,
@@ -241,8 +265,33 @@ function monthCalendar(games, ctx, { month = null, descending = false, dayLink =
             <div class="month-grid">${weekdays.map(w => html`<div class="month-weekday">${w}</div>`)}${cells}</div>
         </div>`;
     };
-    return html`<div class="months"${pageKey ? html` id="months-${pageKey}"` : ''}>${shown.map(monthGrid)}
+    // Phones get an agenda of every month instead (no paging): exact days under their date,
+    // estimates under their period, a heading per month
+    const groups = [];
+    for (const key of keys) {
+        const { days } = byMonth.get(key);
+        if (!previousNext && days.size) groups.push({ month: label(key) });
+        const dayKeys = [...days.keys()].sort();
+        if (descending) dayKeys.reverse();
+        for (const day of dayKeys) {
+            const list = days.get(day);
+            const exact = list.filter(game => (game.precision ?? 'day') === 'day');
+            if (exact.length) groups.push({ label: t.dayLabel(day, ctx.today), today: day === ctx.today, games: exact });
+            const estimates = new Map();
+            for (const game of list.filter(game => (game.precision ?? 'day') !== 'day')) {
+                const name = t.estimateLabel(game.precision, game.day, { withYear: true });
+                if (!estimates.has(name)) estimates.set(name, []);
+                estimates.get(name).push(game);
+            }
+            for (const [name, games] of estimates) groups.push({ label: name, estimate: true, games });
+        }
+    }
+    // Undated games get their own heading at the month level, not one under the last month
+    if (undated.length) groups.push(...(previousNext ? [] : [{ month: t('noDateYet') }]), { label: previousNext ? t('noDateYet') : null, estimate: true, games: undated });
+    // The calendar's own month page only holds one month, so its arrows stay on phones
+    return html`<div class="months${previousNext ? ' keep-nav' : ''}"${pageKey ? html` id="months-${pageKey}"` : ''}>${shown.map(monthGrid)}
         ${undated.length ? html`<div class="month-tentative undated"><span class="chip">${t('noDateYet')}</span>${undated.map(game => html`<span class="tentative-item">${miniGame(game, ctx)}</span>`)}</div>` : ''}
+        ${agenda(groups, ctx)}
     </div>`;
 }
 
@@ -288,6 +337,26 @@ function sidebar(ctx) {
     </aside>`;
 }
 
+// Phones: navigation as a bar at the bottom; the account tab opens a sheet (or the login when signed out)
+function tabbar(ctx) {
+    const { t } = ctx;
+    const tab = (href, label, iconSvg, active) => html`<a class="tab${active ? ' active' : ''}" href="${href}"${active ? raw(' aria-current="page"') : ''}>${iconSvg}<span>${label}</span></a>`;
+    return html`<nav class="tabbar" aria-label="${t('navigation')}">
+        ${tab(`/${query(filterQuery(ctx))}`, t('calendar'), icon.home, ctx.view === 'calendar')}
+        ${tab(`/hot${query(filterQuery(ctx))}`, t('hot'), icon.flame, ctx.view === 'hot')}
+        ${tab('/events', t('events'), icon.trophy, ctx.view === 'events')}
+        ${tab('/search', t('search'), icon.search, ctx.view === 'search')}
+        ${tab('/people', t('people'), icon.people, ctx.view === 'people')}
+        ${ctx.user
+            ? html`<button type="button" class="tab${ctx.view === 'profile' ? ' active' : ''}" data-open-dialog="account-sheet" aria-haspopup="dialog">${avatar(ctx.user, 'small')}<span>${t('account')}</span></button>`
+            : tab(`/login${query({ return: ctx.path })}`, t('logIn'), icon.user, false)}
+    </nav>
+    ${ctx.user ? html`<dialog id="account-sheet" class="modal sheet" aria-label="${t('account')}">
+        <a class="sheet-item" href="/u/${encodeURIComponent(ctx.user.username)}">${avatar(ctx.user)}<span>${ctx.user.username}</span></a>
+        <form method="post" action="/logout"><button class="sheet-item" type="submit">${icon.user}<span>${t('logOut')}</span></button></form>
+    </dialog>` : ''}`;
+}
+
 function topbar(ctx) {
     const { t } = ctx;
     return html`<header class="topbar">
@@ -305,7 +374,7 @@ export function layout(ctx, content) {
     return '<!doctype html>' + toString(html`<html lang="${ctx.t.locale}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${ctx.title ? `${ctx.title} · ` : ''}gamereleases</title>
 <link rel="stylesheet" href="${ASSETS.css}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -320,6 +389,7 @@ export function layout(ctx, content) {
         ${content}
     </main>
 </div>
+${tabbar(ctx)}
 <dialog id="game-dialog" class="modal game-modal" tabindex="-1" aria-label="${ctx.t('gameDetails')}"></dialog>
 </body>
 </html>`);
@@ -583,9 +653,11 @@ export function eventsPage(ctx, events, { nowUnix, configured, synced, showOlder
         }
         rows.push(html`<a class="event-tile" href="/events/${encodeURIComponent(event.slug)}">
             <span class="event-logo">${event.logo_image_id ? html`<img src="${coverUrl(event.logo_image_id, 't_logo_med')}" alt="" loading="lazy">` : html`${icon.trophy}`}</span>
-            <span class="event-name"><strong>${event.name}</strong><small>${t('gameCount', event.game_count)}</small></span>
-            <span class="event-time">${eventWhen(event, t, { long: true })}</span>
-            <span class="event-badge">${stateChip(eventState(event, nowUnix), t, event, nowUnix)}</span>
+            <span class="event-info">
+                <span class="event-name"><strong>${event.name}</strong><small>${t('gameCount', event.game_count)}</small></span>
+                <span class="event-time">${eventWhen(event, t, { long: true })}</span>
+                <span class="event-badge">${stateChip(eventState(event, nowUnix), t, event, nowUnix)}</span>
+            </span>
         </a>`);
     }
     // Older events sit above the list, so the toggle does too
@@ -661,7 +733,7 @@ export function gameDetailFragment(ctx, game, details) {
             <div class="game-detail-meta">
                 <h2>${game.name}</h2>
                 <p class="when${tentative ? ' est' : ''}">${icon.calendar}<span>${when}</span></p>
-                <p class="platforms">${icon.pad}<span>${game.platforms.join(' / ') || t('platformsTba')}</span></p>
+                <p class="platforms">${icon.pad}<span>${platformList(game, t)}</span></p>
                 <div class="actions">${bell(game, ctx)}${friendAvatars(game, ctx)}${game.url ? html`<a class="igdb-link" href="${game.url}" target="_blank" rel="noopener">${t('viewOnIgdb')}</a>` : ''}</div>
             </div>
         </header>

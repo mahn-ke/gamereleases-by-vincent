@@ -262,7 +262,7 @@ document.addEventListener('click', async (event) => {
     if (!trigger || !gameDialog || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     // A spinner over the clicked cover while details and images load in the background
-    const host = trigger.closest('.mini-game')?.querySelector('.mini-cover') ?? trigger;
+    const host = trigger.closest('.mini-game, .agenda-row')?.querySelector('.mini-cover, .agenda-cover') ?? trigger;
     if (host.querySelector('.loading-overlay')) return;
     const overlay = document.createElement('span');
     overlay.className = 'loading-overlay';
@@ -277,6 +277,8 @@ document.addEventListener('click', async (event) => {
         await Promise.race([preloadImages(images), new Promise(resolve => setTimeout(resolve, PRELOAD_TIMEOUT_MS))]);
         gameDialog.replaceChildren(template.content);
         gameDialog.showModal();
+        // An entry of its own, so the browser's back button closes the modal
+        if (!history.state?.gameDialog) history.pushState({ ...history.state, gameDialog: true }, '');
         // Focus the dialog itself, so no control shows a focus ring after a mouse click
         gameDialog.focus();
     } catch (error) {
@@ -351,4 +353,28 @@ document.addEventListener('keydown', (event) => {
     stepMedia(gameDialog, event.key === 'ArrowLeft' ? -1 : 1);
 });
 // Closing the modal stops a playing trailer
-gameDialog?.addEventListener('close', () => { gameDialog.innerHTML = ''; });
+gameDialog?.addEventListener('close', () => {
+    gameDialog.innerHTML = '';
+    // Closed by ×, the backdrop or Escape: drop the modal's history entry too
+    if (history.state?.gameDialog) history.back();
+});
+// Back closes the modal
+window.addEventListener('popstate', () => {
+    if (gameDialog?.open && !history.state?.gameDialog) gameDialog.close();
+});
+
+// Friend popovers: one open at a time, closed by a tap elsewhere, and kept inside the viewport
+document.addEventListener('click', (event) => {
+    for (const open of document.querySelectorAll('details.friends[open]')) if (!open.contains(event.target)) open.open = false;
+});
+document.addEventListener('toggle', (event) => {
+    const details = event.target;
+    if (!details.matches?.('details.friends') || !details.open) return;
+    const list = details.querySelector('.friends-list');
+    list.style.removeProperty('--shift');
+    const box = list.getBoundingClientRect();
+    const margin = 8;
+    const overRight = box.right - (document.documentElement.clientWidth - margin);
+    if (overRight > 0) list.style.setProperty('--shift', `${-overRight}px`);
+    else if (box.left < margin) list.style.setProperty('--shift', `${margin - box.left}px`);
+}, true);

@@ -16,14 +16,14 @@ const MESSAGES = {
     en: {
         // Navigation and layout
         calendar: 'Calendar', hot: 'Hot', events: 'Events', search: 'Search', myReminders: 'My reminders', people: 'Beings', peopleLink: 'beings',
-        games: 'Games', platforms: 'Platforms', all: 'All', account: 'Account', logIn: 'Log in', logOut: 'Log out', home: 'gamereleases home',
+        games: 'Games', platforms: 'Platforms', all: 'All', account: 'Account', navigation: 'Navigation', noGamesThisMonth: 'No games this month', logIn: 'Log in', logOut: 'Log out', home: 'gamereleases home',
         filter: 'Filter', versions: 'Versions', apply: 'Apply', today: 'Today', jumpToDate: 'Jump to date',
         myProfile: 'My profile', unsubscribe: 'Unsubscribe',
         // Cards
         removeReminderFor: name => `Remove reminder for ${name}`, remindMeAbout: name => `Remind me about ${name}`,
         logInToRemind: 'Log in to set reminders', noDateYet: 'No date yet', cover: name => `${name} cover`, noImage: 'No image',
         anticipated: 'Anticipated', tentativeDate: 'Tentative release date', shownAs: n => `Shown as #${n}`,
-        platformsTba: 'Platforms TBA', watchTrailer: 'Watch trailer', watchTrailerOf: name => `Watch the ${name} trailer`,
+        platformsTba: 'Platforms TBA', platformsUnknown: 'Unknown', watchTrailer: 'Watch trailer', watchTrailerOf: name => `Watch the ${name} trailer`,
         gameCount: plural('game', 'games'),
         // Calendar, Hot, Search
         tentativeDates: 'Tentative dates', showAll: (n, label) => `Show all ${n} · ${label}`,
@@ -93,13 +93,13 @@ const MESSAGES = {
     },
     de: {
         calendar: 'Kalender', hot: 'Angesagt', events: 'Events', search: 'Suche', myReminders: 'Erinnerungen', people: 'Wesen', peopleLink: 'Wesen',
-        games: 'Spiele', platforms: 'Plattformen', all: 'Alle', account: 'Konto', logIn: 'Anmelden', logOut: 'Abmelden', home: 'gamereleases Startseite',
+        games: 'Spiele', platforms: 'Plattformen', all: 'Alle', account: 'Konto', navigation: 'Navigation', noGamesThisMonth: 'Keine Spiele in diesem Monat', logIn: 'Anmelden', logOut: 'Abmelden', home: 'gamereleases Startseite',
         filter: 'Filter', versions: 'Plattformen', apply: 'Anwenden', today: 'Heute', jumpToDate: 'Zu Datum springen',
         myProfile: 'Mein Profil', unsubscribe: 'Abbestellen',
         removeReminderFor: name => `Erinnerung für ${name} entfernen`, remindMeAbout: name => `An ${name} erinnern`,
         logInToRemind: 'Anmelden, um Erinnerungen zu setzen', noDateYet: 'Noch kein Datum', cover: name => `Cover von ${name}`, noImage: 'Kein Bild',
         anticipated: 'Erwartet', tentativeDate: 'Voraussichtliches Erscheinungsdatum', shownAs: n => `Als Nr. ${n} gezeigt`,
-        platformsTba: 'Plattformen noch offen', watchTrailer: 'Trailer ansehen', watchTrailerOf: name => `Trailer zu ${name} ansehen`,
+        platformsTba: 'Plattformen noch offen', platformsUnknown: 'Unbekannt', watchTrailer: 'Trailer ansehen', watchTrailerOf: name => `Trailer zu ${name} ansehen`,
         gameCount: plural('Spiel', 'Spiele'),
         tentativeDates: 'Voraussichtliche Termine', showAll: (n, label) => `Alle ${n} zeigen · ${label}`,
         noReleasesBetween: (from, to) => `Keine Spiele mit bekanntem Datum zwischen ${from} und ${to}`,

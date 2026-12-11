@@ -98,7 +98,7 @@ test('profiles: followed games, follow buttons, own calendar links, login requir
     assert.match(await (await ctx.request('/u/bob', { cookie: alice })).text(), /Following<\/button>/);
     // Cards show people alice follows who track the same game, next to her own bell
     const hot = await (await ctx.request('/u/bob', { cookie: alice })).text();
-    assert.match(hot, /<span class="friends" title="Also tracked by bob"[^>]*>\s*<a href="\/u\/bob"[^>]*><span class="avatar hue-\d small"[^>]*>B<\/span><\/a>/);
+    assert.match(hot, /<details class="friends">\s*<summary title="Also tracked by bob"[^>]*><span class="avatar hue-\d small"[^>]*>B<\/span><\/summary>\s*<span class="friends-list"><a class="friends-person" href="\/u\/bob">/);
     const people = await (await ctx.request('/people', { cookie: alice })).text();
     assert.match(people, /<strong>bob<\/strong>/);
     assert.doesNotMatch(people, /Example/, 'no full names anywhere');
@@ -270,6 +270,20 @@ test('followers are listed in a modal on your own profile and for admins only', 
     assert.match(asAdmin, /followers-dialog/);
 });
 
+test('several friends on a game: one avatar and a "+N", both opening the full list', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const others = ['carol', 'dave'].map(name => ctx.store.upsertUser({ sub: `sub-${name}`, username: name, email: `${name}@example.test`, name }));
+    for (const friend of [ctx.bob, ...others]) {
+        ctx.store.setFollow(ctx.alice.id, friend.id, true);
+        ctx.store.setReminder(friend.id, 1, true);
+    }
+    const page = await (await ctx.request('/hot', { cookie: ctx.session(ctx.alice) })).text();
+    assert.match(page, /<details class="friends">\s*<summary[^>]*><span class="avatar[^"]*"[^>]*>\w<\/span><span class="avatar small more-friends[^"]*"[^>]*>\+2<\/span><\/summary>/);
+    const list = page.slice(page.indexOf('class="friends-list"'));
+    for (const name of ['bob', 'carol', 'dave']) assert.match(list, new RegExp(`href="/u/${name}"`));
+});
+
 test('"Tracked by friends" only lists games that are still to come', async (t) => {
     const ctx = await startServer();
     t.after(() => ctx.server.close());
@@ -325,9 +339,12 @@ test('month view shows one month per section with paging between months that hav
     ctx.store.setViewPreference(ctx.alice.id, 'profile', 'month');
     const cookie = ctx.session(ctx.alice);
     const tracked = page => page.slice(page.indexOf('<h2>Tracked games'));
+    // The month grid pages; the phone agenda after it lists every month
+    const grid = page => page.slice(0, page.indexOf('<div class="agenda">'));
     const first = tracked(await (await ctx.request('/u/alice', { cookie })).text());
     assert.match(first, /November 2026/);
-    assert.doesNotMatch(first, /January Thing/, 'one month at a time');
+    assert.doesNotMatch(grid(first), /January Thing/, 'one month at a time');
+    assert.match(first, /<div class="agenda"><h3 class="agenda-month">November 2026<\/h3>.*<h3 class="agenda-month">January 2027<\/h3>.*January Thing/s, 'the agenda lists all months');
     assert.match(first, /<span class="month-arrow inactive" aria-hidden="true">←<\/span><a class="month-arrow" href="\/u\/alice\?m_tracked=2027-01#months-tracked"[^>]*>→<\/a>/);
     const second = tracked(await (await ctx.request('/u/alice?m_tracked=2027-01', { cookie })).text());
     assert.match(second, /January Thing/);
