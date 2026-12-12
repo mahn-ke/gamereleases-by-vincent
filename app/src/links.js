@@ -13,7 +13,7 @@ const KINDS = [
     { kind: 'discord', group: 'community', label: 'Discord', hosts: ['discord.gg', 'discord.com', 'discordapp.com'] },
     { kind: 'youtube', group: 'community', label: 'YouTube', hosts: ['youtube.com', 'youtu.be'] },
     { kind: 'twitch', group: 'community', label: 'Twitch', hosts: ['twitch.tv'] },
-    { kind: 'twitter', group: 'community', label: 'X / Twitter', hosts: ['twitter.com', 'x.com'] },
+    { kind: 'twitter', group: 'community', label: 'Twitter', hosts: ['twitter.com', 'x.com'] },
     { kind: 'bluesky', group: 'community', label: 'Bluesky', hosts: ['bsky.app'] },
     { kind: 'instagram', group: 'community', label: 'Instagram', hosts: ['instagram.com'] },
     { kind: 'facebook', group: 'community', label: 'Facebook', hosts: ['facebook.com'] },
