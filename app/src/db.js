@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { COMMON_PLATFORMS, enabledByDefault, orderPlatforms } from './platforms.js';
+import { HOTNESS_ORDER_SQL, POPULARITY_SQL } from './ranking.js';
 
 const SCHEMA = `
 create table if not exists users (
@@ -355,12 +356,13 @@ export class Store {
         if (platforms?.length === 0) return [];
         const platformFilter = platforms ? `and r.game_id in (select game_id from releases p where p.day = r.day and p.precision = r.precision and p.platform in (${platforms.map(() => '?').join(',')}))` : '';
         const rows = this.db.prepare(`select r.day, r.precision, g.*, group_concat(r.platform, char(31)) as platforms,
+                ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
                 exists(select 1 from reminders m where m.game_id = g.id and m.user_id = ?) as reminded
             from releases r join games g on g.id = r.game_id left join game_popularity pop on pop.game_id = g.id
             where r.day >= ? and r.day <= ? ${platformFilter}
             group by r.day, r.precision, g.id
-            order by r.day asc, ${PRECISION_RANK}, (coalesce(pop.visits, 0) + coalesce(pop.want_to_play, 0)) * 0.5 desc, reminder_count desc, g.hypes desc, g.name asc, g.id`)
+            order by r.day asc, ${PRECISION_RANK}, ${HOTNESS_ORDER_SQL}`)
             .all(userId, fromDay, toDay, ...(platforms ?? []));
         return withPlatforms(rows);
     }
@@ -386,10 +388,11 @@ export class Store {
                 (select r.precision from releases r where r.game_id = g.id and r.day = next.day order by ${PRECISION_RANK} limit 1) as precision,
                 (select group_concat(platform, char(31)) from releases r where r.game_id = g.id and r.day = next.day
                     and r.precision = (select r.precision from releases r where r.game_id = g.id and r.day = next.day order by ${PRECISION_RANK} limit 1)) as platforms,
+                ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
                 exists(select 1 from reminders m where m.game_id = g.id and m.user_id = ?) as reminded
             from next join games g on g.id = next.game_id left join game_popularity pop on pop.game_id = g.id
-            order by (coalesce(pop.visits, 0) + coalesce(pop.want_to_play, 0)) * 0.5 desc, reminder_count desc, g.hypes desc, next.day asc, g.name asc, g.id limit ?`)
+            order by ${HOTNESS_ORDER_SQL} limit ?`)
             .all(fromDay, toDay, ...(platforms ?? []), userId, limit);
         return withPlatforms(rows);
     }
@@ -399,11 +402,12 @@ export class Store {
         const rows = this.db.prepare(`select g.*,
                 (select min(day) from releases r where r.game_id = g.id and r.day >= ?) as day,
                 (select max(day) from releases r where r.game_id = g.id and r.day < ? and r.precision = 'day') as past_day,
+                ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
                 1 as reminded
-            from reminders m join games g on g.id = m.game_id
+            from reminders m join games g on g.id = m.game_id left join game_popularity pop on pop.game_id = g.id
             where m.user_id = ?
-            order by day is null, day asc, past_day desc, g.name asc`).all(today, today, userId);
+            order by day is null, day asc, past_day desc, ${HOTNESS_ORDER_SQL}`).all(today, today, userId);
         // `day` stays the next upcoming release; released games keep it null and show `past_day`
         return rows.map(row => ({ ...this.withNextRelease(row, row.day ?? row.past_day), day: row.day, past_day: row.past_day }));
     }
@@ -417,17 +421,19 @@ export class Store {
         return { ...row, day, precision, platforms: releases.filter(r => r.precision === precision).map(r => r.platform) };
     }
 
-    // Search results, each shown with its next release (or its latest one when all are past)
+    // Search results, hottest first, each shown with its next release (or its latest one when all are past)
     gamesByIds(ids, userId = null, today = '0000-00-00') {
         if (!ids.length) return [];
         const rows = this.db.prepare(`select g.*,
                 coalesce((select min(day) from releases r where r.game_id = g.id and r.day >= ?),
                          (select max(day) from releases r where r.game_id = g.id)) as next_day,
+                ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
                 exists(select 1 from reminders m where m.game_id = g.id and m.user_id = ?) as reminded
-            from games g where g.id in (${ids.map(() => '?').join(',')})`).all(today, userId, ...ids);
-        const byId = new Map(rows.map(row => [row.id, row]));
-        return ids.map(id => byId.get(id)).filter(Boolean).map(row => this.withNextRelease(row, row.next_day));
+            from games g left join game_popularity pop on pop.game_id = g.id
+            where g.id in (${ids.map(() => '?').join(',')})
+            order by ${HOTNESS_ORDER_SQL}`).all(today, userId, ...ids);
+        return rows.map(row => this.withNextRelease(row, row.next_day));
     }
 
     platformsInUse(fromDay) {
@@ -437,7 +443,10 @@ export class Store {
 
     searchLocal(text, limit = 40) {
         const pattern = `%${text.replace(/[\\%_]/g, char => `\\${char}`)}%`;
-        return this.db.prepare("select id from games where name like ? escape '\\' order by hypes desc, name limit ?")
+        return this.db.prepare(`select g.id, ${POPULARITY_SQL} as popularity,
+                (select count(*) from reminders m where m.game_id = g.id) as reminder_count
+            from games g left join game_popularity pop on pop.game_id = g.id
+            where g.name like ? escape '\\' order by ${HOTNESS_ORDER_SQL} limit ?`)
             .all(pattern, limit).map(row => row.id);
     }
 
@@ -597,9 +606,11 @@ export class Store {
         const rows = this.db.prepare(`select g.*, eg.position, coalesce(eg.video_id, g.video_id) as video_id,
                 coalesce((select min(day) from releases r where r.game_id = g.id and r.day >= ?),
                          (select max(day) from releases r where r.game_id = g.id)) as next_day,
+                ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,
                 exists(select 1 from reminders m where m.game_id = g.id and m.user_id = ?) as reminded
-            from event_games eg join games g on g.id = eg.game_id where eg.event_id = ? order by eg.position`).all(today, userId, eventId);
+            from event_games eg join games g on g.id = eg.game_id left join game_popularity pop on pop.game_id = g.id
+            where eg.event_id = ? order by eg.position`).all(today, userId, eventId);
         return rows.map(row => this.withNextRelease(row, row.next_day));
     }
 

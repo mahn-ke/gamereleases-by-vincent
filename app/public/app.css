@@ -48,12 +48,6 @@ button { font: inherit; color: inherit; }
 main { min-width: 0; padding: 0 28px 40px; }
 .topbar { position: sticky; top: 0; z-index: 5; min-height: var(--header-h); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; background: var(--bg); border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .title { font-size: 18px; font-weight: 600; }
-.datepick { display: flex; align-items: center; gap: 12px; margin: 0; }
-.datepick label { position: relative; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 17px; }
-.datepick label svg { color: var(--ok); }
-.datepick strong { color: var(--ok); font-weight: 600; }
-.datepick label span { color: var(--muted); }
-.datepick input[type=date] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .today { font-size: 13px; color: var(--muted); border: 1px solid var(--line); padding: 3px 10px; border-radius: 999px; }
 
 /* Days and cards */
@@ -80,11 +74,13 @@ main { min-width: 0; padding: 0 28px 40px; }
 .badge svg { color: #e879f9; width: 12px; height: 12px; }
 /* Hotness like loot rarity: grey, green, blue, purple, gold, plus a five-bar meter; the two hottest also ring the cover */
 .badge.heat svg { color: inherit; opacity: .85; }
-.badge.heat-1 { background: #6b7280; }
-.badge.heat-2 { background: #16a34a; color: #14101f; font-weight: 500; }
-.badge.heat-3 { background: #2563eb; font-weight: 600; }
-.badge.heat-4 { background: #9333ea; font-weight: 600; }
-.badge.heat-5 { background: #f59e0b; color: #14101f; font-weight: 700; }
+:is(.badge, .heat-chip).heat-1 { background: #6b7280; }
+:is(.badge, .heat-chip).heat-2 { background: #16a34a; color: #14101f; font-weight: 500; }
+:is(.badge, .heat-chip).heat-3 { background: #2563eb; font-weight: 600; }
+:is(.badge, .heat-chip).heat-4 { background: #9333ea; font-weight: 600; }
+:is(.badge, .heat-chip).heat-5 { background: #f59e0b; color: #14101f; font-weight: 700; }
+.heat-chip { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 6px; border-radius: 5px; color: #fff; }
+.mini-game .heat-chip { height: 20px; padding: 0 5px; }
 .heat-bars { display: flex; align-items: flex-end; gap: 1.5px; height: 10px; }
 .heat-bars i { width: 3px; border-radius: 1px; background: currentColor; opacity: .3; }
 .heat-bars i.on { opacity: 1; }
@@ -368,10 +364,18 @@ dialog.modal { position: fixed; }
 /* Month calendars */
 .months { display: flex; flex-direction: column; gap: 26px; }
 .month-title { margin: 0 0 10px; font-size: 17px; color: var(--muted); font-weight: 600; }
-.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+/* Day rows have a fixed height (the weekday row aside): a day that holds more grows over the days below
+   on hover without moving them. The Calendar's own month view (.fit) lets rows grow to their tallest day. */
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: 132px; gap: 4px; }
+.months.fit .month-grid { grid-auto-rows: minmax(132px, auto); }
 .month-weekday { padding: 4px 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.month-cell { height: 132px; overflow: hidden; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.month-cell { position: relative; height: 100%; overflow: hidden; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .month-cell.blank { background: none; border-color: transparent; }
+.month-cell.overflowing:hover, .month-cell.overflowing:focus-within { height: auto; min-height: 100%; align-self: start; z-index: 4; overflow: visible; box-shadow: 0 14px 32px rgba(0, 0, 0, .6), 0 0 0 1px var(--accent-2); }
+.month-cell.today.overflowing:hover, .month-cell.today.overflowing:focus-within { box-shadow: 0 14px 32px rgba(0, 0, 0, .6), inset 0 0 0 1px var(--accent-2); }
+/* How many games a cut-off day hides, in its bottom right corner */
+.month-cell.overflowing::after { content: '+' attr(data-more); position: absolute; right: 6px; bottom: 5px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #f1edff; background: var(--accent-soft); box-shadow: 0 0 0 3px var(--panel); }
+.month-cell.overflowing:hover::after, .month-cell.overflowing:focus-within::after { display: none; }
 .month-cell.no-games .month-day { opacity: .55; }
 .month-cell.today { border-color: var(--accent-2); box-shadow: inset 0 0 0 1px var(--accent-2); background: color-mix(in srgb, var(--accent-soft) 22%, var(--panel)); }
 .month-day { font-size: 12px; color: var(--muted); font-weight: 600; }
@@ -382,6 +386,11 @@ dialog.modal { position: fixed; }
 .mini-cover svg { width: 14px; height: 14px; }
 .mini-name { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
 .mini-name:hover { text-decoration: underline; }
+/* Friends in a month calendar's game row: smaller, and their list may leave the (fitting) day */
+.mini-game .friends { flex: none; margin-left: 0; }
+.mini-game .friends .avatar.small { width: 20px; height: 20px; font-size: 9px; box-shadow: 0 0 0 2px var(--panel); }
+.mini-game .friends .more-friends.avatar.small { width: 28px; padding-left: 9px; }
+.months.fit .month-cell { overflow: visible; }
 .bell.mini { flex: none; width: 22px; min-width: 0; height: 22px; padding: 0; border-radius: 5px; border-width: 1px; }
 .bell.mini svg { width: 12px; height: 12px; }
 .month-more { font-size: 12px; color: #c4b5fd; }
@@ -392,8 +401,10 @@ a.month-more:hover { text-decoration: underline; }
 .tentative-item { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
 .tentative-item small { color: #7dd3fc; white-space: nowrap; }
 @media (max-width: 900px) {
-    .month-cell { height: 96px; padding: 4px; }
-    .mini-name { display: none; }
+    .month-grid { grid-auto-rows: 96px; }
+    .months.fit .month-grid { grid-auto-rows: minmax(96px, auto); }
+    .month-cell { padding: 4px; }
+    .mini-name, .mini-game .heat-chip, .mini-game .friends { display: none; }
 }
 
 /* Month name with ← → on the right */

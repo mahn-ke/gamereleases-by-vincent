@@ -61,7 +61,7 @@ document.addEventListener('click', async (event) => {
 document.addEventListener('change', (event) => {
     if (event.target.matches('.mail-form[data-api] input[type=checkbox]')) {
         saveMailSetting(event.target);
-    } else if (event.target.matches('.filter-form input[type=checkbox], .datepick input[type=date], .mail-form input[type=checkbox]')) {
+    } else if (event.target.matches('.filter-form input[type=checkbox], .mail-form input[type=checkbox]')) {
         event.target.form.submit();
     }
 });
@@ -109,11 +109,6 @@ async function saveMailSetting(box) {
             await wait(RETRY_DELAYS_MS[attempt]);
         }
     }
-}
-
-// Opening the native date picker from the label works in browsers that support it
-for (const input of document.querySelectorAll('.datepick input[type=date]')) {
-    input.addEventListener('click', () => input.showPicker?.());
 }
 
 const popularity = document.querySelector('[data-popscore]');
@@ -319,6 +314,24 @@ if (endlessPager && calendarDays && 'IntersectionObserver' in window) {
 // One-off notices (e.g. after generating a new calendar URL) drop their query, so a reload doesn't repeat them
 if (document.querySelector('[data-clear-query]') && location.search) history.replaceState(null, '', location.pathname);
 
+// Days of fixed-height month calendars that cut games off get .overflowing and the hidden count (shown as "+N";
+// the day expands over its neighbours on hover)
+function markOverflowingDays(root = document) {
+    for (const cell of root.querySelectorAll('.months:not(.fit) .month-cell:not(.blank)')) {
+        cell.classList.remove('overflowing');
+        const limit = cell.clientHeight;
+        const hidden = [...cell.querySelectorAll('.mini-game')].filter(game => game.offsetTop + game.offsetHeight > limit).length;
+        cell.dataset.more = hidden;
+        cell.classList.toggle('overflowing', hidden > 0);
+    }
+}
+markOverflowingDays();
+let overflowTimer;
+window.addEventListener('resize', () => {
+    clearTimeout(overflowTimer);
+    overflowTimer = setTimeout(markOverflowingDays, 150);
+});
+
 // Month arrows inside a section swap just that section's month, so the page doesn't reload or jump
 document.addEventListener('click', async (event) => {
     const arrow = event.target.closest('.months[id] a.month-arrow');
@@ -333,7 +346,9 @@ document.addEventListener('click', async (event) => {
         const page = new DOMParser().parseFromString(await response.text(), 'text/html');
         const replacement = page.getElementById(section.id);
         if (!replacement) throw new Error('Section missing');
-        section.replaceWith(document.importNode(replacement, true));
+        const swapped = document.importNode(replacement, true);
+        section.replaceWith(swapped);
+        markOverflowingDays(swapped.parentElement);
         history.replaceState(null, '', url);
     } catch (error) {
         console.error('Switching the month failed', error);

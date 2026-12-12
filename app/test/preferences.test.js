@@ -38,7 +38,7 @@ test('preferences survive restart and disappearing platforms, initialize only ne
     }
 });
 
-test('combined score outranks hypes and local reminders without changing dates or precision grouping', () => {
+test('one ranking everywhere: hypes, then combined score, then reminders, within dates and precision groups', () => {
     const { store, alice } = seededStore();
     try {
         store.upsertGames([
@@ -53,14 +53,17 @@ test('combined score outranks hypes and local reminders without changing dates o
             { id: 22, visits: .9, wantToPlay: .9 },
         ], '2026-11-10T00:00:00Z');
         const rows = store.releasesBetween('2026-11-14', '2026-11-30');
-        assert.deepEqual(rows.slice(0, 3).map(g => g.id), [20, 21, 1]);
-        assert.deepEqual(rows.filter(g => g.day === '2026-11-30').map(g => g.id), [22, 5]);
-        assert.equal(store.hotReleases('2026-11-14', '2026-12-31')[0].id, 22);
+        // Ova Magica (30 hypes) and Warhammer Survivors (20) first; without hypes, the combined score decides
+        assert.deepEqual(rows.filter(g => g.day === '2026-11-14').map(g => g.id), [1, 2, 20, 21]);
+        // Starfall Saga (50 hypes) before the more popular Month winner (no hypes)
+        assert.deepEqual(rows.filter(g => g.day === '2026-11-30').map(g => g.id), [5, 22]);
+        assert.deepEqual(store.hotReleases('2026-11-14', '2026-12-31').slice(0, 3).map(g => g.id), [5, 1, 2]);
+        assert.deepEqual(store.gamesByIds([21, 22, 20, 1]).map(g => g.id), [1, 22, 20, 21], 'search results too');
         assert.deepEqual(store.releasesBetween('2026-11-14', '2026-12-31', { platforms: [] }), []);
         assert.deepEqual(store.hotReleases('2026-11-14', '2026-12-31', { platforms: [] }), []);
         assert.deepEqual(store.releasesBetween('2026-11-14', '2026-11-14', { platforms: ['PC'] }).map(g => g.id), [20, 21]);
         store.upsertGames([{ id: 20, name: 'Metadata refreshed', releases: [{ day: '2026-11-14', platform: 'PC' }] }]);
-        assert.equal(store.releasesBetween('2026-11-14', '2026-11-14')[0].id, 20);
+        assert.deepEqual(store.releasesBetween('2026-11-14', '2026-11-14', { platforms: ['PC'] }).map(g => g.id), [20, 21], 'popularity survives a metadata refresh');
     } finally {
         store.close();
     }

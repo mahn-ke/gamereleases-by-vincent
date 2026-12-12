@@ -222,8 +222,9 @@ test('tentative releases follow the end of their period, grouped and labelled', 
     const hot = await (await ctx.request('/hot')).text();
     assert.match(hot, /Starfall Saga/);
 
+    // Search results are ranked like everything else (hottest first), not in the order IGDB returned them
     const search = ctx.store.gamesByIds([7, 2], null, '2026-11-20');
-    assert.deepEqual(search.map(g => [g.id, g.day, g.precision]), [[7, '2026-12-31', 'year'], [2, '2026-12-01', 'day']]);
+    assert.deepEqual(search.map(g => [g.id, g.day, g.precision]), [[2, '2026-12-01', 'day'], [7, '2026-12-31', 'year']]);
 });
 
 test('reminders, ICS and mails treat tentative dates as tentative', async (t) => {
@@ -347,7 +348,7 @@ test('filter submissions save account choices but explicit URLs do not, and none
     const emptyOverride = await (await ctx.request('/?from=2026-11-14&filtered=1', { cookie })).text();
     assert.match(emptyOverride, /href="\/hot\?filtered=1"/);
     assert.match(emptyOverride, /<a href="\/\?from=2026-11-28[^"]*filtered=1[^"]*" data-later>/, 'endless scrolling keeps the override');
-    assert.doesNotMatch(emptyOverride, /class="datepick"/, 'no date in the card calendar\'s top bar');
+    assert.doesNotMatch(emptyOverride, /class="datepick"/, 'no date in the calendar\'s top bar');
     assert.match(emptyOverride, /<header class="topbar">\s*<div class="title">Calendar<\/div>/, 'only its title');
     await submit({ destination: '/', all: '1' });
     assert.ok(ctx.store.platformPreferences(ctx.alice.id, ctx.store.allPlatforms()).includes('iOS'));

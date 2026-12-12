@@ -17,7 +17,7 @@ const MESSAGES = {
         // Navigation and layout
         calendar: 'Calendar', hot: 'Hot', events: 'Events', search: 'Search', myReminders: 'My reminders', people: 'Beings', peopleLink: 'beings',
         games: 'Games', platforms: 'Platforms', all: 'All', account: 'Account', navigation: 'Navigation', noGamesThisMonth: 'No games this month', logIn: 'Log in', logOut: 'Log out', home: 'gamereleases home',
-        filter: 'Filter', versions: 'Versions', apply: 'Apply', today: 'Today', jumpToDate: 'Jump to date',
+        filter: 'Filter', versions: 'Versions', apply: 'Apply', today: 'Today',
         myProfile: 'My profile', unsubscribe: 'Unsubscribe',
         // Cards
         removeReminderFor: name => `Remove reminder for ${name}`, remindMeAbout: name => `Remind me about ${name}`,
@@ -95,7 +95,7 @@ const MESSAGES = {
     de: {
         calendar: 'Kalender', hot: 'Angesagt', events: 'Events', search: 'Suche', myReminders: 'Erinnerungen', people: 'Wesen', peopleLink: 'Wesen',
         games: 'Spiele', platforms: 'Plattformen', all: 'Alle', account: 'Konto', navigation: 'Navigation', noGamesThisMonth: 'Keine Spiele in diesem Monat', logIn: 'Anmelden', logOut: 'Abmelden', home: 'gamereleases Startseite',
-        filter: 'Filter', versions: 'Plattformen', apply: 'Anwenden', today: 'Heute', jumpToDate: 'Zu Datum springen',
+        filter: 'Filter', versions: 'Plattformen', apply: 'Anwenden', today: 'Heute',
         myProfile: 'Mein Profil', unsubscribe: 'Abbestellen',
         removeReminderFor: name => `Erinnerung für ${name} entfernen`, remindMeAbout: name => `An ${name} erinnern`,
         logInToRemind: 'Anmelden, um Erinnerungen zu setzen', noDateYet: 'Noch kein Datum', cover: name => `Cover von ${name}`, noImage: 'Kein Bild',

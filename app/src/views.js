@@ -5,6 +5,7 @@ import { coverUrl } from './igdb.js';
 import { addDays, dayInZone, estimateStart } from './time.js';
 import { eventState } from './events.js';
 import { classifyLinks } from './links.js';
+import { byHotness } from './ranking.js';
 
 const icon = {
     bell: raw('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1Z"/></svg>'),
@@ -38,6 +39,13 @@ const ANTICIPATED_HYPES = HEAT_THRESHOLDS[0];
 const heatLevel = hypes => HEAT_THRESHOLDS.filter(min => (hypes ?? 0) >= min).length;
 // Five rising bars, the first `level` of them filled; the badge's text names the level for screen readers
 const heatBars = level => html`<span class="heat-bars" aria-hidden="true">${HEAT_THRESHOLDS.map((_, i) => html`<i${i < level ? html` class="on"` : ''}></i>`)}</span>`;
+// The badge without its words, for one-line game rows (month calendars, agenda)
+function heatChip(game, ctx) {
+    const level = heatLevel(game.hypes);
+    if (!level) return '';
+    const label = `${ctx.t(`heat${level}`)} · ${ctx.t('hypesOnIgdb', game.hypes)}`;
+    return html`<span class="heat-chip heat-${level}" role="img" title="${label}" aria-label="${label}">${heatBars(level)}</span>`;
+}
 // Year estimates can hold over a thousand games; show the most anticipated first
 const TENTATIVE_PREVIEW = 24;
 const PRECISION_ORDER = ['month', 'quarter', 'year'];
@@ -68,10 +76,6 @@ function emphasize(text) {
 
 function filterQuery(ctx) {
     return ctx.filterOverride ? { filtered: '1', platform: ctx.platforms } : {};
-}
-
-function filterState(ctx) {
-    return ctx.filterOverride ? html`<input type="hidden" name="filtered" value="1">${ctx.platforms.map(p => html`<input type="hidden" name="platform" value="${p}">`)}` : '';
 }
 
 function filterOptions(ctx) {
@@ -162,8 +166,9 @@ function gamesView(games, ctx, scope, options = {}) {
     return ctx.views?.[scope] === 'month' ? monthCalendar(games, ctx, options) : grid(games, ctx, options);
 }
 
-// Cells have a fixed height, so every month (and every page of a section) is equally tall
-const MONTH_CELL_LIMIT = 3;
+// The Calendar's own month view grows each day to fit its games, but announced periods can hold hundreds
+// (e.g. "2027" on January 1st): it shows the hottest few of those and links to the rest
+const FIT_ESTIMATE_LIMIT = 10;
 
 function miniGame(game, ctx) {
     const cover = coverUrl(game.cover_image_id, 't_cover_small');
@@ -175,7 +180,7 @@ function miniGame(game, ctx) {
     return html`<div class="mini-game${estimate ? ' estimate' : ''}"${estimate ? html` title="${ctx.t('tentativeDate')}: ${estimate}"` : ''}>
         <a class="mini-cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
         <a class="mini-name" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}" title="${estimate ? `${game.name} (${estimate})` : game.name}">${game.name}</a>
-        ${bellControl}
+        ${friendAvatars(game, ctx)}${heatChip(game, ctx)}${bellControl}
     </div>`;
 }
 
@@ -185,7 +190,7 @@ function agendaRow(game, ctx) {
     return html`<div class="agenda-row">
         <a class="agenda-cover" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">${cover ? html`<img src="${cover}" alt="" loading="lazy">` : icon.pad}</a>
         <a class="agenda-name" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}"><strong>${game.name}</strong><small>${platformList(game, ctx.t)}</small></a>
-        ${friendAvatars(game, ctx)}
+        ${friendAvatars(game, ctx)}${heatChip(game, ctx)}
         ${bell(game, ctx)}
     </div>`;
 }
@@ -201,11 +206,14 @@ function agenda(groups, ctx) {
 // Month grids (Monday first) with each game on its release day. Estimated dates (month,
 // quarter, year) are listed under their month, games without a date after all months.
 // `month` forces one month even when empty; `descending` lists the newest month first;
-// `dayLink(day)` links "+N more" on busy days.
+// `dayLink(day, estimates)` links "+N more" on busy days.
+// Games within a day are ranked like everywhere else (hottest first). With `fit`, days grow to show all
+// their games; otherwise every day has the same
+// height, cuts off what doesn't fit and expands over its neighbours on hover.
 // With `pageKey`, only one month is shown at a time, starting at the current month, with links to the
 // previous and next month up to the last one with games; the month is kept in the URL as
 // ?m_<pageKey>=YYYY-MM, so each section pages on its own.
-function monthCalendar(games, ctx, { month = null, descending = false, dayLink = null, pageKey = null, previousNext = null } = {}) {
+function monthCalendar(games, ctx, { month = null, descending = false, dayLink = null, pageKey = null, previousNext = null, fit = false } = {}) {
     const { t } = ctx;
     const byMonth = new Map();
     const undated = [];
@@ -220,8 +228,8 @@ function monthCalendar(games, ctx, { month = null, descending = false, dayLink =
         if (!days.has(day)) days.set(day, []);
         days.get(day).push(game);
     }
-    // Exact dates before estimates within a day
-    for (const { days } of byMonth.values()) for (const list of days.values()) list.sort((a, b) => ((a.precision ?? 'day') !== 'day') - ((b.precision ?? 'day') !== 'day'));
+    // Within a day, the one ranking used everywhere (src/ranking.js)
+    for (const { days } of byMonth.values()) for (const list of days.values()) list.sort(byHotness);
     if (month && !byMonth.has(month.slice(0, 7))) byMonth.set(month.slice(0, 7), { days: new Map() });
     // Paged sections run without gaps from the current month to the furthest month with games
     // (back in time for `descending`), so empty months in between can be paged through too
@@ -269,16 +277,15 @@ function monthCalendar(games, ctx, { month = null, descending = false, dayLink =
         for (let d = 1; d <= length; d++) {
             const day = `${key}-${String(d).padStart(2, '0')}`;
             const list = days.get(day) ?? [];
-            const more = list.length - MONTH_CELL_LIMIT;
-            // "+N more" opens the day as cards; for estimates (e.g. hundreds of "2027" games on January 1st)
-            // it opens their period's list instead
-            const hidden = list.slice(MONTH_CELL_LIMIT);
-            const firstEstimate = hidden.find(game => (game.precision ?? 'day') !== 'day');
-            const moreHref = !dayLink ? null : hidden.some(game => (game.precision ?? 'day') === 'day') || !firstEstimate ? dayLink(day) : dayLink(firstEstimate.day, true);
+            // Fitting days: every exact date, the hottest estimates, then a link to the rest of the period
+            const estimates = list.filter(game => (game.precision ?? 'day') !== 'day');
+            const hidden = fit ? estimates.slice(FIT_ESTIMATE_LIMIT) : [];
+            const shownGames = hidden.length ? list.filter(game => !hidden.includes(game)) : list;
+            const moreHref = hidden.length && dayLink ? dayLink(hidden[0].day, true) : null;
             cells.push(html`<div class="month-cell${day === ctx.today ? ' today' : ''}${list.length ? '' : ' no-games'}">
                 <span class="month-day">${d}</span>
-                ${list.slice(0, MONTH_CELL_LIMIT).map(game => miniGame(game, ctx))}
-                ${more > 0 ? (moreHref ? html`<a class="month-more" href="${moreHref}">${t('moreOnDay', more)}</a>` : html`<span class="month-more">${t('moreOnDay', more)}</span>`) : ''}
+                ${shownGames.map(game => miniGame(game, ctx))}
+                ${hidden.length ? (moreHref ? html`<a class="month-more" href="${moreHref}">${t('moreOnDay', hidden.length)}</a>` : html`<span class="month-more">${t('moreOnDay', hidden.length)}</span>`) : ''}
             </div>`);
         }
 
@@ -314,7 +321,7 @@ function monthCalendar(games, ctx, { month = null, descending = false, dayLink =
     // Undated games get their own heading at the month level, not one under the last month
     if (undated.length) groups.push(...(previousNext ? [] : [{ month: t('noDateYet') }]), { label: previousNext ? t('noDateYet') : null, estimate: true, games: undated });
     // The calendar's own month page only holds one month, so its arrows stay on phones
-    return html`<div class="months${previousNext ? ' keep-nav' : ''}"${pageKey ? html` id="months-${pageKey}"` : ''}>${shown.map(monthGrid)}
+    return html`<div class="months${previousNext ? ' keep-nav' : ''}${fit ? ' fit' : ''}"${pageKey ? html` id="months-${pageKey}"` : ''}>${shown.map(monthGrid)}
         ${undated.length ? html`<div class="month-tentative undated"><span class="chip">${t('noDateYet')}</span>${undated.map(game => html`<span class="tentative-item">${miniGame(game, ctx)}</span>`)}</div>` : ''}
         ${agenda(groups, ctx)}
     </div>`;
@@ -386,16 +393,9 @@ function tabbar(ctx) {
 
 function topbar(ctx) {
     const { t } = ctx;
-    // The card calendar scrolls endlessly both ways, so a date in its top bar would contradict the days in view:
-    // it gets a plain title instead
-    const cardCalendar = ctx.view === 'calendar' && ctx.views?.discovery !== 'month';
+    // Calendar pages only carry their title: a date there would contradict the days scrolled to or the month shown
     return html`<header class="topbar">
-        ${cardCalendar ? html`<div class="title">${t('calendar')}</div>` : ctx.view === 'calendar' ? html`<form class="datepick" method="get" action="/">
-            ${filterState(ctx)}
-            <label>${icon.check}<strong>${t.shortDayLabel(ctx.from)}</strong><span>${t.dayLabel(ctx.from, ctx.today)}</span>
-            <input type="date" name="from" value="${ctx.from}" aria-label="${t('jumpToDate')}"></label>
-            ${ctx.from !== ctx.today ? html`<a class="today" href="/${query(filterQuery(ctx))}">${t('today')}</a>` : ''}
-        </form>` : html`<div class="title">${ctx.topTitle ?? ctx.title}</div>`}
+        <div class="title">${ctx.view === 'calendar' ? t('calendar') : ctx.topTitle ?? ctx.title}</div>
         ${ctx.view === 'calendar' ? viewToggle(ctx, 'discovery') : ''}
     </header>`;
 }
@@ -445,6 +445,7 @@ export function calendarPage(ctx, releases, { days, showAll = false, month = nul
         const next = `${addDays(month, 31).slice(0, 7)}-01`;
         return layout(ctx, monthCalendar(releases, ctx, {
             month,
+            fit: true,
             dayLink: (day, estimates = false) => `/${query({ from: day, days: 1, all: estimates ? 1 : null, layout: 'grid', ...filterQuery(ctx) })}`,
             previousNext: { previous: `/${query({ from: previous, ...filterQuery(ctx) })}`, next: `/${query({ from: next, ...filterQuery(ctx) })}` },
         }));

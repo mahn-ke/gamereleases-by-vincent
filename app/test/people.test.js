@@ -322,6 +322,7 @@ test('card or month view is saved separately for profiles and discovery pages', 
     await setView('discovery', 'month', alice, '/?from=2026-11-14');
     const month = await (await ctx.request('/?from=2026-11-14', { cookie: alice })).text();
     assert.match(month, /<h3 class="month-title">November 2026<\/h3>/);
+    assert.match(month, /<header class="topbar">\s*<div class="title">Calendar<\/div>/, 'the month view\'s top bar has only the title too');
     assert.match(month, /<span class="month-day">14<\/span>.*Ova Magica/s);
     assert.match(month, /<div class="month-head"><h3 class="month-title">November 2026<\/h3><span class="month-legend">.*?<\/span><\/span><nav class="month-nav"><a class="month-arrow" href="\/\?from=2026-10-01"[^>]*>←<\/a><a class="month-arrow" href="\/\?from=2026-12-01"[^>]*>→<\/a><\/nav>/);
     assert.doesNotMatch(await (await ctx.request('/?from=2026-11-14&layout=grid', { cookie: alice })).text(), /class="months"/, 'one-off override');
@@ -396,4 +397,38 @@ test('card calendar offers earlier days for scrolling up only while older releas
     assert.doesNotMatch(first, /data-earlier/);
     const later = await (await ctx.request('/?from=2026-11-20')).text();
     assert.match(later, /<a href="\/\?from=2026-11-06" data-earlier>← /);
+});
+
+test('the Calendar month view fits every day, hottest first; other month calendars keep fixed days', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const cookie = ctx.session(ctx.alice);
+    ctx.store.upsertGames([
+        { id: 300, name: 'Quiet Thing', hypes: 50, releases: [{ day: '2026-11-20', platform: 'PC' }] },
+        { id: 301, name: 'Popular Thing', hypes: 0, releases: [{ day: '2026-11-20', platform: 'PC' }] },
+        { id: 302, name: 'Middle Thing', hypes: 0, releases: [{ day: '2026-11-20', platform: 'PC' }] },
+        // With Starfall Saga, thirteen games announced for November 2026
+        ...Array.from({ length: 12 }, (_, i) => ({ id: 400 + i, name: `Vague ${i}`, hypes: 0, releases: [{ day: '2026-11-30', platform: 'PC', precision: 'month' }] })),
+    ]);
+    ctx.store.savePopularity([{ id: 301, visits: 100, wantToPlay: 0 }, { id: 302, visits: 40, wantToPlay: 0 }], 1);
+    ctx.store.setViewPreference(ctx.alice.id, 'discovery', 'month');
+    const page = await (await ctx.request('/?from=2026-11-14', { cookie })).text();
+    assert.match(page, /<div class="months keep-nav fit">/);
+    const grid = page.slice(0, page.indexOf('<div class="agenda">'));
+    const cell = day => grid.split('<div class="month-cell').find(part => part.includes(`<span class="month-day">${day}</span>`)) ?? '';
+    assert.match(cell(20), /Quiet Thing.*Popular Thing.*Middle Thing/s, 'hypes first, then popularity');
+    assert.equal(cell(1).match(/class="mini-game/g).length, 10, 'only the ten hottest estimates of a period');
+    assert.match(cell(1), /<a class="month-more" href="[^"]*from=2026-11-30[^"]*all=1[^"]*">\+3 more<\/a>/);
+
+    // Profiles: every tracked game of a day is there, cut off by the fixed height and shown on hover
+    for (const id of [300, 301, 302, 1]) ctx.store.setReminder(ctx.alice.id, id, true);
+    ctx.store.setViewPreference(ctx.alice.id, 'profile', 'month');
+    const profile = await (await ctx.request('/u/alice?m_tracked=2026-11', { cookie })).text();
+    assert.match(profile, /<div class="months" id="months-tracked">/);
+    for (const name of ['Quiet Thing', 'Popular Thing', 'Middle Thing']) assert.match(profile, new RegExp(`class="mini-name"[^>]*>${name}<`), `${name} is in the day`);
+    assert.doesNotMatch(profile.slice(0, profile.indexOf('<div class="agenda">')), /month-more/);
+    // Hotness as colour and bars, right before the bell (after any friends)
+    assert.match(profile, /Ova Magica<\/a>\s*<span class="heat-chip heat-2" role="img" title="Anticipated · 30 hypes on IGDB" aria-label="[^"]*"><span class="heat-bars" aria-hidden="true"><i class="on"><\/i><i class="on"><\/i><i><\/i><i><\/i><i><\/i><\/span><\/span><button type="button" class="bell mini/);
+    assert.match(profile, /Quiet Thing<\/a>\s*<span class="heat-chip heat-3"/);
+    assert.match(profile, /Popular Thing<\/a>\s*<button type="button" class="bell mini/, 'no chip below 5 hypes');
 });
