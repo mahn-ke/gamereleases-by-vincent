@@ -239,6 +239,43 @@ document.addEventListener('click', (event) => {
     if (event.target.matches?.('dialog.modal')) event.target.close();
 });
 
+// Endless calendar: instead of the pager, the next days load as it comes into view, until no releases are left
+const endlessPager = document.querySelector('.pager[data-endless]');
+const calendarDays = document.querySelector('.calendar-days');
+if (endlessPager && calendarDays && 'IntersectionObserver' in window) {
+    endlessPager.classList.add('endless');
+    let next = endlessPager.querySelector('[data-later]')?.href ?? null;
+    let loading = false;
+    const observer = new IntersectionObserver(async (entries) => {
+        if (loading || !next || !entries.some(entry => entry.isIntersecting)) return;
+        loading = true;
+        endlessPager.classList.add('loading');
+        try {
+            const response = await fetch(next, { headers: { Accept: 'text/html' } });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const days = page.querySelector('.calendar-days');
+            if (!days) throw new Error('Days missing');
+            calendarDays.append(...[...days.children].map(day => document.importNode(day, true)));
+            next = page.querySelector('.pager [data-later]')?.href ?? null;
+        } catch (error) {
+            // Fall back to the pager's links
+            console.error('Loading more days failed', error);
+            next = null;
+            endlessPager.classList.remove('endless');
+        } finally {
+            loading = false;
+            endlessPager.classList.remove('loading');
+        }
+        // Observing again reports the pager at once if it is still in view (e.g. after days without releases)
+        observer.unobserve(endlessPager);
+        if (next) observer.observe(endlessPager);
+        else if (endlessPager.classList.contains('endless')) endlessPager.hidden = true;
+    }, { rootMargin: '0px 0px 1200px 0px' });
+    if (next) observer.observe(endlessPager);
+    else endlessPager.hidden = true;
+}
+
 // One-off notices (e.g. after generating a new calendar URL) drop their query, so a reload doesn't repeat them
 if (document.querySelector('[data-clear-query]') && location.search) history.replaceState(null, '', location.pathname);
 
@@ -298,6 +335,7 @@ document.addEventListener('click', async (event) => {
         await Promise.race([preloadImages(images), new Promise(resolve => setTimeout(resolve, PRELOAD_TIMEOUT_MS))]);
         gameDialog.replaceChildren(template.content);
         gameDialog.showModal();
+        for (const strip of gameDialog.querySelectorAll('.media-strip')) updateStripScroll(strip);
         // An entry of its own, so the browser's back button closes the modal
         if (!history.state?.gameDialog) history.pushState({ ...history.state, gameDialog: true }, '');
         // Focus the dialog itself, so no control shows a focus ring after a mouse click
@@ -339,6 +377,22 @@ function showMedia(dialog, index) {
     }
 }
 
+// Thumbnail strip: ‹ › scroll it by 80% of its visible width; each arrow only shows while there is more that way
+function updateStripScroll(strip) {
+    const wrap = strip.closest('.media-strip-wrap');
+    if (!wrap) return;
+    const end = strip.scrollWidth - strip.clientWidth;
+    wrap.querySelector('.strip-scroll.previous').hidden = strip.scrollLeft <= 1;
+    wrap.querySelector('.strip-scroll.next').hidden = strip.scrollLeft >= end - 1;
+}
+
+document.addEventListener('scroll', (event) => {
+    if (event.target.classList?.contains('media-strip')) updateStripScroll(event.target);
+}, true);
+window.addEventListener('resize', () => {
+    for (const strip of document.querySelectorAll('dialog[open] .media-strip')) updateStripScroll(strip);
+});
+
 function stepMedia(dialog, step) {
     const thumbs = [...dialog.querySelectorAll('.media-thumb')];
     showMedia(dialog, thumbs.findIndex(thumb => thumb.classList.contains('active')) + step);
@@ -349,6 +403,12 @@ document.addEventListener('click', (event) => {
     const thumb = event.target.closest('.media-thumb');
     if (thumb && dialog) {
         showMedia(dialog, [...dialog.querySelectorAll('.media-thumb')].indexOf(thumb));
+        return;
+    }
+    const scroll = event.target.closest('[data-strip-scroll]');
+    if (scroll) {
+        const strip = scroll.closest('.media-strip-wrap').querySelector('.media-strip');
+        strip.scrollBy({ left: Number(scroll.dataset.stripScroll) * strip.clientWidth * 0.8, behavior: 'smooth' });
         return;
     }
     const step = event.target.closest('[data-media-step]');

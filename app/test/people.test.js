@@ -331,7 +331,7 @@ test('card or month view is saved separately for profiles and discovery pages', 
     assert.match(anonymous.headers.get('set-cookie'), /gr_view_discovery=month/);
 });
 
-test('month view shows one month per section with paging between months that have games', async (t) => {
+test('month view pages from the current month through every month up to the last one with games', async (t) => {
     const ctx = await startServer();
     t.after(() => ctx.server.close());
     ctx.store.upsertGames([{ id: 80, name: 'January Thing', hypes: 0, releases: [{ day: '2027-01-20', platform: 'PC' }] }]);
@@ -345,10 +345,23 @@ test('month view shows one month per section with paging between months that hav
     assert.match(first, /November 2026/);
     assert.doesNotMatch(grid(first), /January Thing/, 'one month at a time');
     assert.match(first, /<div class="agenda"><h3 class="agenda-month">November 2026<\/h3>.*<h3 class="agenda-month">January 2027<\/h3>.*January Thing/s, 'the agenda lists all months');
-    assert.match(first, /<span class="month-arrow inactive" aria-hidden="true">←<\/span><a class="month-arrow" href="\/u\/alice\?m_tracked=2027-01#months-tracked"[^>]*>→<\/a>/);
-    const second = tracked(await (await ctx.request('/u/alice?m_tracked=2027-01', { cookie })).text());
-    assert.match(second, /January Thing/);
-    assert.match(second, /<a class="month-arrow" href="\/u\/alice\?m_tracked=2026-11#months-tracked"[^>]*>←<\/a><span class="month-arrow inactive" aria-hidden="true">→<\/span>/);
+    assert.match(grid(first), /<div class="month-cell today[^"]*">\s*<span class="month-day">10<\/span>/, 'today is highlighted');
+    assert.match(first, /<span class="month-arrow inactive" aria-hidden="true">←<\/span><a class="month-arrow" href="\/u\/alice\?m_tracked=2026-12#months-tracked"[^>]*>→<\/a>/);
+    assert.doesNotMatch(first, /<h3 class="agenda-month">December 2026<\/h3>/, 'the agenda skips empty months');
+    const empty = tracked(await (await ctx.request('/u/alice?m_tracked=2026-12', { cookie })).text());
+    assert.match(grid(empty), /<h3 class="month-title">December 2026<\/h3>/, 'empty months in between can be paged through');
+    assert.match(empty, /<a class="month-arrow" href="\/u\/alice\?m_tracked=2026-11#months-tracked"[^>]*>←<\/a><a class="month-arrow" href="\/u\/alice\?m_tracked=2027-01#months-tracked"[^>]*>→<\/a>/);
+    const last = tracked(await (await ctx.request('/u/alice?m_tracked=2027-01', { cookie })).text());
+    assert.match(last, /January Thing/);
+    assert.match(last, /<a class="month-arrow" href="\/u\/alice\?m_tracked=2026-12#months-tracked"[^>]*>←<\/a><span class="month-arrow inactive" aria-hidden="true">→<\/span>/, 'no paging past the last month with games');
+    const beyond = tracked(await (await ctx.request('/u/alice?m_tracked=2027-05', { cookie })).text());
+    assert.match(grid(beyond), /<h3 class="month-title">November 2026<\/h3>/, 'an out-of-range month falls back to the current one');
+
+    // Games only further out still open on the current month
+    ctx.store.setReminder(ctx.alice.id, 1, false);
+    const later = tracked(await (await ctx.request('/u/alice', { cookie })).text());
+    assert.match(grid(later), /<h3 class="month-title">November 2026<\/h3>/);
+    assert.doesNotMatch(grid(later), /January Thing/);
 });
 
 test('month grids always have six weeks', async (t) => {
@@ -360,4 +373,16 @@ test('month grids always have six weeks', async (t) => {
         const page = await (await ctx.request(`/?from=${from}`, { cookie })).text();
         assert.equal(page.match(/class="month-cell[ "]/g).length, 42, from);
     }
+});
+
+test('card calendar offers the next days for endless scrolling only while releases are left', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    const page = await (await ctx.request('/?from=2026-11-10')).text();
+    assert.match(page, /<div class="calendar-days"><section class="day">/);
+    assert.match(page, /<nav class="pager" data-endless>.*<a href="\/\?from=2026-11-24" data-later>/s);
+    const last = await (await ctx.request('/?from=2026-12-20')).text();
+    assert.match(last, /Year End Exact/);
+    assert.doesNotMatch(last, /data-later/, 'nothing is stored after December 31st');
+    assert.match(last, /<a href="\/\?from=2026-12-06">← /, 'earlier days stay reachable without JavaScript');
 });

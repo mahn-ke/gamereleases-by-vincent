@@ -32,7 +32,12 @@ const icon = {
 const assetVersion = file => createHash('sha256').update(readFileSync(new URL(`../public/${file}`, import.meta.url))).digest('hex').slice(0, 10);
 const ASSETS = { css: `/static/app.css?v=${assetVersion('app.css')}`, js: `/static/app.js?v=${assetVersion('app.js')}` };
 
-const ANTICIPATED_HYPES = 5;
+// Hotness levels 1–5 by IGDB hypes; below the first threshold a game gets no badge
+const HEAT_THRESHOLDS = [5, 15, 40, 100, 250];
+const ANTICIPATED_HYPES = HEAT_THRESHOLDS[0];
+const heatLevel = hypes => HEAT_THRESHOLDS.filter(min => (hypes ?? 0) >= min).length;
+// Five rising bars, the first `level` of them filled; the badge's text names the level for screen readers
+const heatBars = level => html`<span class="heat-bars" aria-hidden="true">${HEAT_THRESHOLDS.map((_, i) => html`<i${i < level ? html` class="on"` : ''}></i>`)}</span>`;
 // Year estimates can hold over a thousand games; show the most anticipated first
 const TENTATIVE_PREVIEW = 24;
 const PRECISION_ORDER = ['month', 'quarter', 'year'];
@@ -104,13 +109,13 @@ function card(game, ctx, { wide = false, showDay = false, numbered = false } = {
     const { t } = ctx;
     const cover = coverUrl(game.cover_image_id);
     const art = wide ? coverUrl(game.art_image_id, 't_screenshot_big') : null;
-    const anticipated = game.hypes >= ANTICIPATED_HYPES;
+    const heat = heatLevel(game.hypes);
     const tentative = game.day && game.precision && game.precision !== 'day';
     const dayText = tentative ? t.estimateLabel(game.precision, game.day, { withYear: true })
         : game.day ? (showDay ? t.dayLabel(game.day, ctx.today) : null) : (showDay ? t('noDateYet') : null);
-    const coverLink = (className, image, badges) => html`<a class="${className}" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">
+    const coverLink = (className, image, badges) => html`<a class="${className}${badges && heat ? ` heat-${heat}` : ''}" href="${game.url || '#'}" target="_blank" rel="noopener" data-game-detail="${game.id}">
             ${image ? html`<img src="${image}" alt="${t('cover', game.name)}" loading="lazy">` : html`<span class="noimg">${icon.pad}<span>${t('noImage')}</span></span>`}
-            ${badges ? html`${anticipated ? html`<span class="badge">${icon.flame}${t('anticipated')}</span>` : ''}
+            ${badges ? html`${heat ? html`<span class="badge heat heat-${heat}" title="${t('hypesOnIgdb', game.hypes)}">${icon.flame}${heatBars(heat)}${t(`heat${heat}`)}</span>` : ''}
             ${numbered && game.position ? html`<span class="badge order" title="${t('shownAs', game.position)}">#${game.position}</span>` : ''}` : ''}
         </a>`;
     // Featured cards: the artwork with the badges, and the cover to its right at the same height
@@ -197,8 +202,9 @@ function agenda(groups, ctx) {
 // quarter, year) are listed under their month, games without a date after all months.
 // `month` forces one month even when empty; `descending` lists the newest month first;
 // `dayLink(day)` links "+N more" on busy days.
-// With `pageKey`, only one month is shown at a time, with links to the previous and next month
-// that has games; the month is kept in the URL as ?m_<pageKey>=YYYY-MM, so each section pages on its own.
+// With `pageKey`, only one month is shown at a time, starting at the current month, with links to the
+// previous and next month up to the last one with games; the month is kept in the URL as
+// ?m_<pageKey>=YYYY-MM, so each section pages on its own.
 function monthCalendar(games, ctx, { month = null, descending = false, dayLink = null, pageKey = null, previousNext = null } = {}) {
     const { t } = ctx;
     const byMonth = new Map();
@@ -217,13 +223,25 @@ function monthCalendar(games, ctx, { month = null, descending = false, dayLink =
     // Exact dates before estimates within a day
     for (const { days } of byMonth.values()) for (const list of days.values()) list.sort((a, b) => ((a.precision ?? 'day') !== 'day') - ((b.precision ?? 'day') !== 'day'));
     if (month && !byMonth.has(month.slice(0, 7))) byMonth.set(month.slice(0, 7), { days: new Map() });
+    // Paged sections run without gaps from the current month to the furthest month with games
+    // (back in time for `descending`), so empty months in between can be paged through too
+    const current = ctx.today.slice(0, 7);
+    if (pageKey && byMonth.size) {
+        const known = [...byMonth.keys()].sort();
+        const last = known.at(-1) > current ? known.at(-1) : current;
+        for (let key = known[0] < current ? known[0] : current; key <= last; key = addDays(`${key}-01`, 31).slice(0, 7)) {
+            if (!byMonth.has(key)) byMonth.set(key, { days: new Map() });
+        }
+    }
     const keys = [...byMonth.keys()].sort();
     if (descending) keys.reverse();
     let shown = keys;
     let arrows = previousNext;
     if (pageKey && keys.length) {
         const param = `m_${pageKey}`;
-        const index = Math.max(0, keys.indexOf(ctx.query?.[param]));
+        // Opens on the current month; earlier months only hold estimates whose period has begun
+        const requested = keys.indexOf(ctx.query?.[param]);
+        const index = requested >= 0 ? requested : Math.max(0, keys.indexOf(current));
         shown = [keys[index]];
         const link = key => {
             const params = new URLSearchParams();
@@ -414,7 +432,9 @@ function tentativeGroup(day, precision, games, ctx, { showAll }) {
     </div>`;
 }
 
-export function calendarPage(ctx, releases, { days, showAll = false, month = null }) {
+// Card view: `days` days from ctx.from. The pager is the fallback without JavaScript; with it, the page
+// scrolls endlessly by loading the "later" link's days as the pager comes into view, until `lastDay`.
+export function calendarPage(ctx, releases, { days, showAll = false, month = null, lastDay = null }) {
     const { t } = ctx;
     if (month) {
         const previous = `${addDays(month, -1).slice(0, 7)}-01`;
@@ -439,14 +459,14 @@ export function calendarPage(ctx, releases, { days, showAll = false, month = nul
     const earlier = addDays(ctx.from, -days);
     const content = html`
         ${byDay.size === 0 ? html`<p class="empty">${t('noReleasesBetween', t.shortDayLabel(ctx.from), t.shortDayLabel(addDays(later, -1)))}${ctx.syncNote ? html`. ${ctx.syncNote}` : ''}.</p>` : ''}
-        ${[...byDay].map(([day, { exact, tentative }]) => html`<section class="day">
+        <div class="calendar-days">${[...byDay].map(([day, { exact, tentative }]) => html`<section class="day">
             <h2><span>${t.dayLabel(day, ctx.today)}</span>${day !== ctx.today && day !== addDays(ctx.today, 1) ? '' : html`<small>${t.shortDayLabel(day)}</small>`}${exact.length ? html`<small class="count">${t('gameCount', exact.length)}</small>` : ''}</h2>
             ${exact.length ? grid(exact, ctx, { feature: true }) : ''}
             ${PRECISION_ORDER.filter(p => tentative.has(p)).map(p => tentativeGroup(day, p, tentative.get(p), ctx, { showAll }))}
-        </section>`)}
-        <nav class="pager">
+        </section>`)}</div>
+        <nav class="pager" data-endless>
             <a href="/${query({ from: earlier, days: days === 14 ? null : days, ...filterQuery(ctx) })}">← ${t.shortDayLabel(earlier)}</a>
-            <a href="/${query({ from: later, days: days === 14 ? null : days, ...filterQuery(ctx) })}">${t.shortDayLabel(later)} →</a>
+            ${lastDay && later <= lastDay ? html`<a href="/${query({ from: later, days: days === 14 ? null : days, ...filterQuery(ctx) })}" data-later>${t.shortDayLabel(later)} →</a>` : ''}
         </nav>`;
     return layout(ctx, content);
 }
@@ -804,8 +824,9 @@ export function gameDetailFragment(ctx, game, details) {
             <div class="media-stage" data-media-stage>${stage(media[0])}</div>
             ${media.length > 1 ? html`<button type="button" class="media-step previous" data-media-step="-1" aria-label="${t('previousMedia')}">←</button><button type="button" class="media-step next" data-media-step="1" aria-label="${t('nextMedia')}">→</button>` : ''}
         </div>
-        ${media.length > 1 ? html`<div class="media-strip">${media.map((item, i) => html`<button type="button" class="media-thumb${i === 0 ? ' active' : ''}" data-media-kind="${item.kind}" data-media-id="${item.id}" data-media-full="${item.full ?? ''}" data-media-thumb="${item.thumb}" aria-label="${item.label}">
-            <img src="${item.thumb}" alt="" loading="lazy">${item.kind === 'video' ? html`<span class="play-overlay small">${icon.play}</span>` : ''}</button>`)}</div>` : ''}` : html`<p class="empty">${details ? t('noMedia') : t('detailsUnavailable')}</p>`}
+        ${media.length > 1 ? html`<div class="media-strip-wrap"><div class="media-strip">${media.map((item, i) => html`<button type="button" class="media-thumb${i === 0 ? ' active' : ''}" data-media-kind="${item.kind}" data-media-id="${item.id}" data-media-full="${item.full ?? ''}" data-media-thumb="${item.thumb}" aria-label="${item.label}">
+            <img src="${item.thumb}" alt="" loading="lazy">${item.kind === 'video' ? html`<span class="play-overlay small">${icon.play}</span>` : ''}</button>`)}</div>
+            <button type="button" class="strip-scroll previous" data-strip-scroll="-1" aria-label="${t('scrollBack')}" title="${t('scrollBack')}" hidden>‹</button><button type="button" class="strip-scroll next" data-strip-scroll="1" aria-label="${t('scrollForward')}" title="${t('scrollForward')}" hidden>›</button></div>` : ''}` : html`<p class="empty">${details ? t('noMedia') : t('detailsUnavailable')}</p>`}
     </article>`);
 }
 

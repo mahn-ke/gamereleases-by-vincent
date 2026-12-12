@@ -22,7 +22,7 @@ const MESSAGES = {
         // Cards
         removeReminderFor: name => `Remove reminder for ${name}`, remindMeAbout: name => `Remind me about ${name}`,
         logInToRemind: 'Log in to set reminders', noDateYet: 'No date yet', cover: name => `${name} cover`, noImage: 'No image',
-        anticipated: 'Anticipated', tentativeDate: 'Tentative release date', shownAs: n => `Shown as #${n}`,
+        heat1: 'On the radar', heat2: 'Anticipated', heat3: 'Hyped', heat4: 'Big hype', heat5: 'Most wanted', hypesOnIgdb: n => `${n} hypes on IGDB`, tentativeDate: 'Tentative release date', shownAs: n => `Shown as #${n}`,
         platformsTba: 'Platforms TBA', platformsUnknown: 'Unknown', watchTrailer: 'Watch trailer', watchTrailerOf: name => `Watch the ${name} trailer`,
         gameCount: plural('game', 'games'),
         // Calendar, Hot, Search
@@ -62,7 +62,7 @@ const MESSAGES = {
         noGamesOwn: 'No games yet. Click the {bell} on any game to follow it.', noGamesOther: 'Not following any games yet.',
         // Events
         dateTba: 'Date to be announced', liveNow: 'Live now',
-        showOlderEvents: n => `Show older events (${n})`, viewGrid: 'Cards', viewMonth: 'Month calendar', gameDetails: 'Game details', trailer: 'Trailer', screenshot: 'Screenshot', playTrailer: name => `Play ${name}`, viewOnIgdb: 'View on IGDB', previousMedia: 'Previous', nextMedia: 'Next', links: 'Links', linksStores: 'Get it on', linksCommunity: 'Follow on', linksOther: 'More', pressKit: 'Press kit', officialWebsite: 'Official website', noMedia: 'No trailers or screenshots yet.', detailsUnavailable: 'Details are not available right now.', previousMonth: 'Previous month', nextMonth: 'Next month', legendConfirmed: 'Confirmed date', legendEstimate: 'Announced for month/year', moreOnDay: n => `+${n} more`, hideOlderEvents: 'Hide older events',
+        showOlderEvents: n => `Show older events (${n})`, viewGrid: 'Cards', viewMonth: 'Month calendar', gameDetails: 'Game details', trailer: 'Trailer', screenshot: 'Screenshot', playTrailer: name => `Play ${name}`, viewOnIgdb: 'View on IGDB', previousMedia: 'Previous', nextMedia: 'Next', scrollBack: 'Scroll back', scrollForward: 'Scroll forward', links: 'Links', linksStores: 'Get it on', linksCommunity: 'Follow on', linksOther: 'More', pressKit: 'Press kit', officialWebsite: 'Official website', noMedia: 'No trailers or screenshots yet.', detailsUnavailable: 'Details are not available right now.', previousMonth: 'Previous month', nextMonth: 'Next month', legendConfirmed: 'Confirmed date', legendEstimate: 'Announced for month/year', moreOnDay: n => `+${n} more`, hideOlderEvents: 'Hide older events',
         startsIn: days => days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`,
         liveHint: 'New reveals appear here as IGDB adds them; this page updates every minute until the show ends.',
         watchStream: 'Watch the stream', shownInOrder: 'Shown in order',
@@ -99,7 +99,7 @@ const MESSAGES = {
         myProfile: 'Mein Profil', unsubscribe: 'Abbestellen',
         removeReminderFor: name => `Erinnerung für ${name} entfernen`, remindMeAbout: name => `An ${name} erinnern`,
         logInToRemind: 'Anmelden, um Erinnerungen zu setzen', noDateYet: 'Noch kein Datum', cover: name => `Cover von ${name}`, noImage: 'Kein Bild',
-        anticipated: 'Erwartet', tentativeDate: 'Voraussichtliches Erscheinungsdatum', shownAs: n => `Als Nr. ${n} gezeigt`,
+        heat1: 'Im Blick', heat2: 'Erwartet', heat3: 'Gehypt', heat4: 'Großer Hype', heat5: 'Heiß ersehnt', hypesOnIgdb: n => `${n} Hypes auf IGDB`, tentativeDate: 'Voraussichtliches Erscheinungsdatum', shownAs: n => `Als Nr. ${n} gezeigt`,
         platformsTba: 'Plattformen noch offen', platformsUnknown: 'Unbekannt', watchTrailer: 'Trailer ansehen', watchTrailerOf: name => `Trailer zu ${name} ansehen`,
         gameCount: plural('Spiel', 'Spiele'),
         tentativeDates: 'Voraussichtliche Termine', showAll: (n, label) => `Alle ${n} zeigen · ${label}`,
@@ -135,7 +135,7 @@ const MESSAGES = {
         followPeopleHint: 'Folge {people}, um eure gemeinsamen Spiele zu sehen.',
         noGamesOwn: 'Noch keine Spiele. Klick bei einem Spiel auf {bell}, um es dir zu merken.', noGamesOther: 'Hat sich noch keine Spiele gemerkt.',
         dateTba: 'Termin noch offen', liveNow: 'Jetzt live',
-        showOlderEvents: n => `Ältere Events anzeigen (${n})`, viewGrid: 'Karten', viewMonth: 'Monatskalender', gameDetails: 'Spieldetails', trailer: 'Trailer', screenshot: 'Screenshot', playTrailer: name => `${name} abspielen`, viewOnIgdb: 'Auf IGDB ansehen', previousMedia: 'Zurück', nextMedia: 'Weiter', links: 'Links', linksStores: 'Erhältlich bei', linksCommunity: 'Folgen auf', linksOther: 'Mehr', pressKit: 'Pressekit', officialWebsite: 'Offizielle Website', noMedia: 'Noch keine Trailer oder Screenshots.', detailsUnavailable: 'Details sind gerade nicht verfügbar.', previousMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', legendConfirmed: 'Bestätigtes Datum', legendEstimate: 'Für Monat/Jahr angekündigt', moreOnDay: n => `+${n} weitere`, hideOlderEvents: 'Ältere Events ausblenden',
+        showOlderEvents: n => `Ältere Events anzeigen (${n})`, viewGrid: 'Karten', viewMonth: 'Monatskalender', gameDetails: 'Spieldetails', trailer: 'Trailer', screenshot: 'Screenshot', playTrailer: name => `${name} abspielen`, viewOnIgdb: 'Auf IGDB ansehen', previousMedia: 'Zurück', nextMedia: 'Weiter', scrollBack: 'Zurückblättern', scrollForward: 'Weiterblättern', links: 'Links', linksStores: 'Erhältlich bei', linksCommunity: 'Folgen auf', linksOther: 'Mehr', pressKit: 'Pressekit', officialWebsite: 'Offizielle Website', noMedia: 'Noch keine Trailer oder Screenshots.', detailsUnavailable: 'Details sind gerade nicht verfügbar.', previousMonth: 'Vorheriger Monat', nextMonth: 'Nächster Monat', legendConfirmed: 'Bestätigtes Datum', legendEstimate: 'Für Monat/Jahr angekündigt', moreOnDay: n => `+${n} weitere`, hideOlderEvents: 'Ältere Events ausblenden',
         startsIn: days => days === 0 ? 'Heute' : days === 1 ? 'Morgen' : `In ${days} Tagen`,
         liveHint: 'Neue Enthüllungen erscheinen hier, sobald IGDB sie einträgt; die Seite aktualisiert sich jede Minute, bis die Show endet.',
         watchStream: 'Stream ansehen', shownInOrder: 'In gezeigter Reihenfolge',

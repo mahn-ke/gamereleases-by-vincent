@@ -40,10 +40,13 @@ test('calendar lists releases from the requested day with escaped names', async 
     assert.match(page, /Ova Magica/);
     assert.match(page, /PlayStation 5 \/ Xbox Series X/);
     assert.match(page, /https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_cover_big\/co2\.jpg/);
-    assert.match(page, /class="cover art"[^>]*>\s*<img src="https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_screenshot_big\/sc1\.jpg"/); // featured: artwork only
-    assert.match(page, /<div class="feature-media"><a class="cover art"[^>]*>(?:(?!<\/a>).)*sc1\.jpg(?:(?!<\/a>).)*Anticipated(?:(?!<\/div>).)*<a class="cover"[^>]*>\s*<img src="[^"]*t_cover_big\/co1\.jpg"/s); // artwork with badge, cover beside it
+    assert.match(page, /class="cover art[^"]*"[^>]*>\s*<img src="https:\/\/images\.igdb\.com\/igdb\/image\/upload\/t_screenshot_big\/sc1\.jpg"/); // featured: artwork only
+    assert.match(page, /<div class="feature-media"><a class="cover art heat-2"[^>]*>(?:(?!<\/a>).)*sc1\.jpg(?:(?!<\/a>).)*Anticipated(?:(?!<\/div>).)*<a class="cover"[^>]*>\s*<img src="[^"]*t_cover_big\/co1\.jpg"/s); // artwork with badge, cover beside it
     assert.match(page, /youtube\.com\/watch\?v=vid1/);
     assert.match(page, /class="card wide"/); // anticipated with artwork
+    assert.match(page, /<span class="badge heat heat-2" title="30 hypes on IGDB">.*?<span class="heat-bars" aria-hidden="true"><i class="on"><\/i><i class="on"><\/i><i><\/i><i><\/i><i><\/i><\/span>Anticipated<\/span>/s); // 15–39 hypes: level 2, two of five bars
+    assert.match(page, /<span class="badge heat heat-2" title="20 hypes on IGDB">/);
+    assert.doesNotMatch(page, /heat-\d[^>]*>(?:(?!<\/a>).)*Remastered/s, 'no badge below 5 hypes');
     assert.match(page, /<div class="grid featured">(?:(?!<div class="grid">).)*Ova Magica(?:(?!<div class="grid featured">).)*<div class="grid">(?:(?!<\/section>).)*Warhammer Survivors/s, 'featured row first, normal covers below');
     assert.match(page, /&lt;script&gt;alert\(1\)&lt;\/script&gt; Remastered/);
     assert.doesNotMatch(page, /<script>alert/);

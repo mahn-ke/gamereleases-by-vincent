@@ -365,6 +365,11 @@ export class Store {
         return withPlatforms(rows);
     }
 
+    // The furthest release day stored, so endless calendars know where to stop
+    lastReleaseDay() {
+        return this.db.prepare('select max(day) as day from releases').get().day ?? null;
+    }
+
     // Most anticipated upcoming games (each listed once, on its next release day)
     hotReleases(fromDay, toDay, { userId = null, platforms = null, limit = 60 } = {}) {
         if (platforms?.length === 0) return [];
