@@ -346,7 +346,9 @@ test('filter submissions save account choices but explicit URLs do not, and none
     assert.doesNotMatch(none, /class="card/);
     const emptyOverride = await (await ctx.request('/?from=2026-11-14&filtered=1', { cookie })).text();
     assert.match(emptyOverride, /href="\/hot\?filtered=1"/);
-    assert.match(emptyOverride, /name="filtered" value="1"/);
+    assert.match(emptyOverride, /<a href="\/\?from=2026-11-28[^"]*filtered=1[^"]*" data-later>/, 'endless scrolling keeps the override');
+    assert.doesNotMatch(emptyOverride, /class="datepick"/, 'no date in the card calendar\'s top bar');
+    assert.match(emptyOverride, /<header class="topbar">\s*<div class="title">Calendar<\/div>/, 'only its title');
     await submit({ destination: '/', all: '1' });
     assert.ok(ctx.store.platformPreferences(ctx.alice.id, ctx.store.allPlatforms()).includes('iOS'));
     const anonymous = await ctx.request('/filters', { method: 'POST', origin: ORIGIN, form: new URLSearchParams({ destination: '/' }) });

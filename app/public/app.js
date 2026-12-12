@@ -239,41 +239,81 @@ document.addEventListener('click', (event) => {
     if (event.target.matches?.('dialog.modal')) event.target.close();
 });
 
-// Endless calendar: instead of the pager, the next days load as it comes into view, until no releases are left
+// Endless calendar: instead of the pager, more days load as either end comes into view, until no releases are
+// left that way. The previous days are loaded right away above the first ones, keeping the view where it was.
 const endlessPager = document.querySelector('.pager[data-endless]');
 const calendarDays = document.querySelector('.calendar-days');
 if (endlessPager && calendarDays && 'IntersectionObserver' in window) {
     endlessPager.classList.add('endless');
-    let next = endlessPager.querySelector('[data-later]')?.href ?? null;
-    let loading = false;
-    const observer = new IntersectionObserver(async (entries) => {
-        if (loading || !next || !entries.some(entry => entry.isIntersecting)) return;
-        loading = true;
-        endlessPager.classList.add('loading');
-        try {
-            const response = await fetch(next, { headers: { Accept: 'text/html' } });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const days = page.querySelector('.calendar-days');
-            if (!days) throw new Error('Days missing');
-            calendarDays.append(...[...days.children].map(day => document.importNode(day, true)));
-            next = page.querySelector('.pager [data-later]')?.href ?? null;
-        } catch (error) {
-            // Fall back to the pager's links
-            console.error('Loading more days failed', error);
-            next = null;
-            endlessPager.classList.remove('endless');
-        } finally {
-            loading = false;
-            endlessPager.classList.remove('loading');
-        }
-        // Observing again reports the pager at once if it is still in view (e.g. after days without releases)
-        observer.unobserve(endlessPager);
-        if (next) observer.observe(endlessPager);
-        else if (endlessPager.classList.contains('endless')) endlessPager.hidden = true;
-    }, { rootMargin: '0px 0px 1200px 0px' });
-    if (next) observer.observe(endlessPager);
-    else endlessPager.hidden = true;
+    // The view is kept in place by hand below, so the browser's own scroll anchoring must not add to it
+    document.documentElement.style.overflowAnchor = 'none';
+    // "No releases between …" belongs between the earlier and later days
+    const emptyNote = calendarDays.previousElementSibling?.matches('.empty') ? calendarDays.previousElementSibling : null;
+    if (emptyNote) calendarDays.prepend(emptyNote);
+    const topSentinel = document.createElement('div');
+    topSentinel.className = 'endless-top';
+    calendarDays.before(topSentinel);
+
+    const loadDays = async (url) => {
+        const response = await fetch(url, { headers: { Accept: 'text/html' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const days = page.querySelector('.calendar-days');
+        if (!days) throw new Error('Days missing');
+        return {
+            days: [...days.children].map(day => document.importNode(day, true)),
+            later: page.querySelector('.pager [data-later]')?.href ?? null,
+            earlier: page.querySelector('.pager [data-earlier]')?.href ?? null,
+        };
+    };
+
+    // One direction: `load` fetches and inserts, `watch` is the element whose coming into view loads more
+    const endless = ({ url, watch, rootMargin, insert, spinner }) => {
+        let loading = false;
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) more();
+        }, { rootMargin });
+        const more = async () => {
+            if (loading || !url) return;
+            loading = true;
+            spinner.classList.add('loading');
+            try {
+                const result = await loadDays(url);
+                insert(result.days);
+                url = insert === prepend ? result.earlier : result.later;
+            } catch (error) {
+                // Fall back to the pager's links
+                console.error('Loading more days failed', error);
+                url = null;
+                endlessPager.classList.remove('endless');
+                endlessPager.hidden = false;
+            } finally {
+                loading = false;
+                spinner.classList.remove('loading');
+            }
+            // Observing again reports the element at once if it is still in view (e.g. after days without releases)
+            observer.unobserve(watch);
+            if (url) observer.observe(watch);
+            else if (watch === endlessPager && endlessPager.classList.contains('endless')) endlessPager.hidden = true;
+        };
+        return { start: () => url && observer.observe(watch), more };
+    };
+
+    // Earlier days go above the first ones; the page scrolls down by what was added, so nothing moves on screen
+    const prepend = days => {
+        const anchor = calendarDays.firstElementChild;
+        const before = anchor?.getBoundingClientRect().top ?? 0;
+        calendarDays.prepend(...days);
+        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+    };
+    const append = days => calendarDays.append(...days);
+
+    const later = endless({ url: endlessPager.querySelector('[data-later]')?.href ?? null, watch: endlessPager, rootMargin: '0px 0px 1200px 0px', insert: append, spinner: endlessPager });
+    const earlier = endless({ url: endlessPager.querySelector('[data-earlier]')?.href ?? null, watch: topSentinel, rootMargin: '600px 0px 0px 0px', insert: prepend, spinner: topSentinel });
+    if (!endlessPager.querySelector('[data-later]')) endlessPager.hidden = true;
+    later.start();
+    // Preload the previous days, then load older ones as the top comes into view
+    earlier.more().then(() => earlier.start());
 }
 
 // One-off notices (e.g. after generating a new calendar URL) drop their query, so a reload doesn't repeat them

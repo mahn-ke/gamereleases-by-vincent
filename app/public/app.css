@@ -176,7 +176,10 @@ button:hover, .button:hover { filter: brightness(1.1); }
 /* Endless scrolling: no buttons, only a spinner while the next days load */
 .pager.endless { justify-content: center; min-height: 40px; }
 .pager.endless a { display: none; }
-.pager.endless.loading::after { content: ''; width: 20px; height: 20px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+/* The top edge: 1px, so loading above never moves the days on screen; its spinner floats over them */
+.endless-top { position: relative; height: 1px; }
+.endless-top.loading::after { position: absolute; left: 50%; top: 8px; margin-left: -10px; }
+.pager.endless.loading::after, .endless-top.loading::after { content: ''; width: 20px; height: 20px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
 [hidden] { display: none !important; }
 button:disabled { opacity: .5; cursor: default; }
 [data-popscore] progress { width: 100%; accent-color: var(--accent-2); }

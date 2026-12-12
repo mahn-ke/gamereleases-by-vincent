@@ -386,8 +386,11 @@ function tabbar(ctx) {
 
 function topbar(ctx) {
     const { t } = ctx;
+    // The card calendar scrolls endlessly both ways, so a date in its top bar would contradict the days in view:
+    // it gets a plain title instead
+    const cardCalendar = ctx.view === 'calendar' && ctx.views?.discovery !== 'month';
     return html`<header class="topbar">
-        ${ctx.view === 'calendar' ? html`<form class="datepick" method="get" action="/">
+        ${cardCalendar ? html`<div class="title">${t('calendar')}</div>` : ctx.view === 'calendar' ? html`<form class="datepick" method="get" action="/">
             ${filterState(ctx)}
             <label>${icon.check}<strong>${t.shortDayLabel(ctx.from)}</strong><span>${t.dayLabel(ctx.from, ctx.today)}</span>
             <input type="date" name="from" value="${ctx.from}" aria-label="${t('jumpToDate')}"></label>
@@ -433,8 +436,9 @@ function tentativeGroup(day, precision, games, ctx, { showAll }) {
 }
 
 // Card view: `days` days from ctx.from. The pager is the fallback without JavaScript; with it, the page
-// scrolls endlessly by loading the "later" link's days as the pager comes into view, until `lastDay`.
-export function calendarPage(ctx, releases, { days, showAll = false, month = null, lastDay = null }) {
+// scrolls endlessly both ways: the "later" link's days load as the pager comes into view, until `lastDay`,
+// and the "earlier" link's days (`data-earlier`, back to `firstDay`) load above as the top comes into view.
+export function calendarPage(ctx, releases, { days, showAll = false, month = null, firstDay = null, lastDay = null }) {
     const { t } = ctx;
     if (month) {
         const previous = `${addDays(month, -1).slice(0, 7)}-01`;
@@ -465,7 +469,7 @@ export function calendarPage(ctx, releases, { days, showAll = false, month = nul
             ${PRECISION_ORDER.filter(p => tentative.has(p)).map(p => tentativeGroup(day, p, tentative.get(p), ctx, { showAll }))}
         </section>`)}</div>
         <nav class="pager" data-endless>
-            <a href="/${query({ from: earlier, days: days === 14 ? null : days, ...filterQuery(ctx) })}">← ${t.shortDayLabel(earlier)}</a>
+            <a href="/${query({ from: earlier, days: days === 14 ? null : days, ...filterQuery(ctx) })}"${firstDay && firstDay < ctx.from ? ' data-earlier' : ''}>← ${t.shortDayLabel(earlier)}</a>
             ${lastDay && later <= lastDay ? html`<a href="/${query({ from: later, days: days === 14 ? null : days, ...filterQuery(ctx) })}" data-later>${t.shortDayLabel(later)} →</a>` : ''}
         </nav>`;
     return layout(ctx, content);

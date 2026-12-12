@@ -384,5 +384,16 @@ test('card calendar offers the next days for endless scrolling only while releas
     const last = await (await ctx.request('/?from=2026-12-20')).text();
     assert.match(last, /Year End Exact/);
     assert.doesNotMatch(last, /data-later/, 'nothing is stored after December 31st');
-    assert.match(last, /<a href="\/\?from=2026-12-06">← /, 'earlier days stay reachable without JavaScript');
+    assert.match(last, /<a href="\/\?from=2026-12-06" data-earlier>← /, 'earlier days stay reachable without JavaScript');
+});
+
+test('card calendar offers earlier days for scrolling up only while older releases exist', async (t) => {
+    const ctx = await startServer();
+    t.after(() => ctx.server.close());
+    // The first stored release is on November 14th
+    const first = await (await ctx.request('/?from=2026-11-14')).text();
+    assert.match(first, /<a href="\/\?from=2026-10-31">← /, 'the link stays for browsers without JavaScript');
+    assert.doesNotMatch(first, /data-earlier/);
+    const later = await (await ctx.request('/?from=2026-11-20')).text();
+    assert.match(later, /<a href="\/\?from=2026-11-06" data-earlier>← /);
 });

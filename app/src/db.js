@@ -370,6 +370,11 @@ export class Store {
         return this.db.prepare('select max(day) as day from releases').get().day ?? null;
     }
 
+    // The earliest release day stored, so the calendar knows how far back it can scroll
+    firstReleaseDay() {
+        return this.db.prepare('select min(day) as day from releases').get().day ?? null;
+    }
+
     // Most anticipated upcoming games (each listed once, on its next release day)
     hotReleases(fromDay, toDay, { userId = null, platforms = null, limit = 60 } = {}) {
         if (platforms?.length === 0) return [];

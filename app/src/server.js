@@ -183,7 +183,7 @@ export function createApp({ config, store, igdb, auth, popscore = null, sync = n
         }
         const days = Math.min(62, Math.max(1, Number.parseInt(req.query.days, 10) || CALENDAR_DAYS));
         const releases = store.releasesBetween(ctx.from, addDays(ctx.from, days - 1), { userId: req.user?.id ?? null, platforms: ctx.platforms });
-        res.send(calendarPage(ctx, releases, { days, showAll: req.query.all === '1', lastDay: store.lastReleaseDay() }));
+        res.send(calendarPage(ctx, releases, { days, showAll: req.query.all === '1', firstDay: store.firstReleaseDay(), lastDay: store.lastReleaseDay() }));
     });
 
     // Card or month view, saved per account (or in a cookie when signed out), separately for
