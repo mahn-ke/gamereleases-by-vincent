@@ -1,3 +1,4 @@
 node_modules
 data
 test/.tmp
+rust/target
