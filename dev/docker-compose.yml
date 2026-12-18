@@ -3,7 +3,7 @@ name: gamereleases-dev
 
 services:
   sso:
-    image: ghcr.io/navikt/mock-oauth2-server:2.3.0
+    image: ghcr.io/navikt/mock-oauth2-server:2.3.0@sha256:dfcc1b60abe7414d2754767fceaec62a5dc79a10e543804069f69287b277e314
     ports:
       - "8180:8080"
     environment:
@@ -13,7 +13,7 @@ services:
       - ./login.html:/login/login.html:ro
 
   mail:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     ports:
       - "8125:8025"  # web UI
       - "1125:1025"  # SMTP
