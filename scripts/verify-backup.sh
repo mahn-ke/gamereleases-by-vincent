@@ -155,6 +155,7 @@ game_popularity|visits|real|1||0
 game_popularity|want_to_play|real|1||0
 game_popularity|refreshed_at|text|1||0
 index|releases_day
+index|reminders_game
 index|events_slug
 EOF
 )"
