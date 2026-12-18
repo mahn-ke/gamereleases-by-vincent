@@ -1,5 +1,5 @@
-//! Rust port of the gamereleases server: the same routes, cookies, database, background jobs and
-//! integrations as app/main.js, so it runs unchanged on the production data volume.
+//! The gamereleases server (formerly app/main.js): routes, pages, cookies, database, background jobs
+//! and integrations, compatible with the data volume and sessions of the former JS server.
 
 pub mod assets;
 pub mod auth;
@@ -7,6 +7,7 @@ pub mod cancel;
 pub mod clock;
 pub mod config;
 pub mod db;
+pub mod devtools;
 pub mod events;
 pub mod eventsync;
 pub mod express;

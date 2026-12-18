@@ -1,5 +1,5 @@
-// The files of app/public and the mail icons, compiled into the binary (single source: the
-// JS app's files), served under /static like express.static(PUBLIC_DIR, { maxAge: '1h' })
+// The browser files of app/public and the mail icons (rust/assets/mail), compiled into the binary;
+// app/public is served under /static like the former express.static(PUBLIC_DIR, { maxAge: '1h' })
 
 use sha2::{Digest, Sha256};
 
@@ -17,8 +17,8 @@ pub const PUBLIC: [Asset; 4] = [
 ];
 
 pub const MAIL_LOGO: &[u8] = include_bytes!("../../public/icon-64.png");
-pub const MAIL_PLATFORMS: &[u8] = include_bytes!("../../src/mail/platforms.png");
-pub const MAIL_NO_COVER: &[u8] = include_bytes!("../../src/mail/no-cover.png");
+pub const MAIL_PLATFORMS: &[u8] = include_bytes!("../assets/mail/platforms.png");
+pub const MAIL_NO_COVER: &[u8] = include_bytes!("../assets/mail/no-cover.png");
 
 pub fn public(name: &str) -> Option<&'static Asset> {
     PUBLIC.iter().find(|a| a.name == name)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verifies a restored gamereleases data volume and that the Rust server runs on it unchanged.
+# Verifies a restored gamereleases data volume and that the server runs on it unchanged.
 #
 #   scripts/verify-backup.sh <restored dir>        # directory with gamereleases.sqlite (or its data/ subdir,
 #                                                  # e.g. the --target of `restic restore ... --path /data`)
@@ -7,9 +7,8 @@
 # Options:
 #   --bin PATH       Rust binary (default: app/rust/target/release/gamereleases, built if missing)
 #   --image IMAGE    run the server from this Docker image instead of a local binary
-#   --compare-js     also start the JS app (app/main.js) on a second copy and compare the public pages
 #   --with-igdb      keep TWITCH_CLIENT_ID/SECRET from the environment (the copy is synced from IGDB)
-#   --port N         port for the server (default 3999; the JS app uses N+1)
+#   --port N         port for the server (default 3999)
 #   --keep           keep the working copy (its path is printed)
 #
 # The backup itself is never modified: everything runs on a copy in a temporary directory.
@@ -19,17 +18,16 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SOURCE="" VOLUME="" BIN="" IMAGE="" COMPARE_JS=0 WITH_IGDB=0 PORT=3999 KEEP=0
+SOURCE="" VOLUME="" BIN="" IMAGE="" WITH_IGDB=0 PORT=3999 KEEP=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --volume) VOLUME="$2"; shift 2 ;;
         --bin) BIN="$2"; shift 2 ;;
         --image) IMAGE="$2"; shift 2 ;;
-        --compare-js) COMPARE_JS=1; shift ;;
         --with-igdb) WITH_IGDB=1; shift ;;
         --port) PORT="$2"; shift 2 ;;
         --keep) KEEP=1; shift ;;
-        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) SOURCE="$1"; shift ;;
     esac
 done
@@ -58,7 +56,7 @@ if [ -n "$VOLUME" ]; then
     docker run --rm -v "$VOLUME:/source:ro" -v "$WORK/rust:/copy" alpine:3.23 \
         sh -c 'cp -a /source/. /copy/ && chown -R '"$(id -u):$(id -g)"' /copy' >/dev/null || { echo "FAIL copying volume $VOLUME"; exit 2; }
 else
-    [ -n "$SOURCE" ] || { sed -n '2,19p' "$0"; exit 2; }
+    [ -n "$SOURCE" ] || { sed -n '2,18p' "$0"; exit 2; }
     dir="$SOURCE"
     [ -f "$dir/gamereleases.sqlite" ] || dir="$SOURCE/data"
     [ -f "$dir/gamereleases.sqlite" ] || { echo "FAIL no gamereleases.sqlite in $SOURCE or $SOURCE/data"; exit 2; }
@@ -76,7 +74,7 @@ integrity="$(sql 'pragma integrity_check;')"
 fk="$(sql 'pragma foreign_key_check;' | wc -l | tr -d ' ')"
 [ "$fk" = 0 ] && pass "foreign_key_check" || fail "foreign_key_check ($fk violations)"
 
-# table|column|type|notnull|default|pk as created and migrated by app/src/db.js (column order may
+# table|column|type|notnull|default|pk as created and migrated by the server (app/rust/src/db.rs) (column order may
 # differ in databases created before a column was added, so the lists are compared sorted)
 EXPECTED_SCHEMA="$(sort <<'EOF'
 users|id|integer|0||1
@@ -176,7 +174,7 @@ check_schema() { # label
         comm -3 <(printf '%s\n' "$EXPECTED_SCHEMA") <(printf '%s\n' "$actual") | cut -d'|' -f1,2 | sed 's/^/       /'
     fi
 }
-check_schema "matches app/src/db.js"
+check_schema "matches the server's"
 journal="$(sql 'pragma journal_mode;')"
 [ "$journal" = "wal" ] && pass "journal_mode wal" || info "journal_mode $journal (the server switches it to wal)"
 info "row counts:"
@@ -199,7 +197,6 @@ GAME_ID="$(sql "select id from games order by hypes desc limit 1;")"
 urlenc() { local s="$1" out="" c i; for ((i = 0; i < ${#s}; i++)); do c="${s:i:1}"; case "$c" in [a-zA-Z0-9.~_-]) out+="$c" ;; *) out+="$(printf '%%%02X' "'$c")" ;; esac; done; printf '%s' "$out"; }
 
 # 3. Start the server(s) on copies ------------------------------------------------------------
-cp -Rp "$WORK/rust" "$WORK/js"
 run_env() {
     env -u SMTP_HOST -u SMTP_FROM -u SMTP_USERNAME -u SMTP_PASSWORD \
         $([ "$WITH_IGDB" = 1 ] || echo "-u TWITCH_CLIENT_ID -u TWITCH_CLIENT_SECRET") \
@@ -227,13 +224,6 @@ else
 fi
 wait_up "$PORT" "Rust server" || exit 1
 pass "Rust server started on the copy"
-if [ "$COMPARE_JS" = 1 ]; then
-    need node
-    [ -d "$ROOT/app/node_modules/express" ] || (cd "$ROOT/app" && npm ci --omit=dev --silent) >/dev/null
-    (cd "$ROOT/app" && run_env DATA_DIR="$WORK/js" PORT="$((PORT + 1))" node main.js > "$WORK/js.log" 2>&1) &
-    PIDS+=($!)
-    wait_up "$((PORT + 1))" "JS server" && pass "JS server started on a second copy"
-fi
 
 # 4. Pages --------------------------------------------------------------------------------------
 check() { # label expected-status path [grep pattern]
@@ -273,15 +263,6 @@ if [ -n "${OAUTH_URL:-}" ]; then
 fi
 check_schema "after the server's migrations"
 
-if [ "$COMPARE_JS" = 1 ]; then
-    same=0 differ=0
-    for path in / '/?layout=month' /hot /events /search '/search?q=a' /no-such-page ${USERNAME:+/u/$(urlenc "$USERNAME")}; do
-        a="$(curl -s "http://127.0.0.1:$PORT$path" | openssl dgst -sha256 -r | cut -d' ' -f1)"
-        b="$(curl -s "http://127.0.0.1:$((PORT + 1))$path" | openssl dgst -sha256 -r | cut -d' ' -f1)"
-        if [ "$a" = "$b" ]; then same=$((same + 1)); else differ=$((differ + 1)); info "differs from JS: $path"; fi
-    done
-    [ "$differ" = 0 ] && pass "Rust and JS pages identical ($same pages)" || fail "Rust and JS pages differ ($differ of $((same + differ)))"
-fi
 
 grep -qiE 'panicked|Error:' "$WORK/rust.log" 2>/dev/null && fail "server log contains errors ($(grep -ciE 'panicked|Error:' "$WORK/rust.log"))"
 echo
