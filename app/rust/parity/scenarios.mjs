@@ -10,9 +10,8 @@ async function login(h, name, user, { returnTo = '/', start = '/login', silentEr
     Object.assign(h.fakes.state, { nextUser: user, silentError, deny });
     const begin = await h.req(`${name}: ${start}`, { path: `${start}?return=${encodeURIComponent(returnTo)}`, as });
     if (!begin.location?.startsWith(h.fakes.base)) return null;
-    const authorize = await fetch(begin.location, { redirect: 'manual' });
-    const callback = new URL(authorize.headers.get('location'));
-    const done = await h.req(`${name}: /auth/callback`, { path: callback.pathname + callback.search, as });
+    const callback = await h.authorize(begin.location);
+    const done = await h.req(`${name}: /auth/callback`, { path: callback, as, fromAuthorize: true });
     Object.assign(h.fakes.state, { silentError: null, deny: false });
     return done;
 }
@@ -189,11 +188,7 @@ export async function scenarios(h) {
     await S('popscore start while running', { path: '/api/popscore/start', method: 'POST', as: 'aliceAdmin', origin: true });
     await S('admin status while popscore runs', { path: '/api/admin/status', as: 'aliceAdmin' });
     await S('popscore cancel', { path: '/api/popscore/cancel', method: 'POST', as: 'aliceAdmin', origin: true });
-    for (let i = 0; i < 100; i++) {
-        const status = await (await fetch(`${h.base}/api/popscore`, { headers: { cookie: 'gr_session=sess-admin' } })).json();
-        if (!status.running) break;
-        await h.sleep(100);
-    }
+    await h.popscoreIdle();
     h.fakes.state.hold = false;
     h.fakes.release();
     await S('popscore canceled status', { path: '/api/popscore', as: 'aliceAdmin' });

@@ -29,7 +29,12 @@ const mode = args.includes('--impl') ? args[args.indexOf('--impl') + 1] : 'both'
 const keep = args.includes('--keep');
 // --dump DIR writes every normalized response, the DB dump, upstream log and mails per implementation
 const dumpDir = args.includes('--dump') ? path.resolve(args[args.indexOf('--dump') + 1]) : null;
-const impls = mode === 'js' ? ['js', 'js'] : mode === 'rust' ? ['rust', 'rust'] : ['js', 'rust'];
+// --record DIR runs the JS app once and writes the goldens of app/rust/tests/golden.rs: the fixture,
+// the fake upstreams' data, every step (requests with random values as placeholders, fake state
+// changes, waits) and the normalized responses, database, upstream calls and mails
+const recordDir = args.includes('--record') ? path.resolve(args[args.indexOf('--record') + 1]) : null;
+if (recordDir) Object.assign(process.env, { PARITY_FIXED_SIGNATURE: '1', PARITY_FAKES_PORT: '18617' });
+const impls = recordDir ? ['js'] : mode === 'js' ? ['js', 'js'] : mode === 'rust' ? ['rust', 'rust'] : ['js', 'rust'];
 const RUST_BIN = process.env.RUST_BIN ?? path.join(APP, 'rust/target/release/gamereleases');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -120,9 +125,32 @@ async function runImpl(impl, index, ctx) {
 
     const normalize = tokenNormalizer(known);
     const records = [];
+    const steps = [];
     const sessions = new Map();
+    // Fake state changes made by the scenarios become steps too
+    const trackedFakes = {
+        ...fakes,
+        state: new Proxy(fakes.state, { set(target, key, value) { steps.push({ kind: 'fake', key, value }); target[key] = value; return true; } }),
+        release() { steps.push({ kind: 'release' }); fakes.release(); },
+    };
     const h = {
-        impl, fakes, base, settle, sleep, tokens: ctx.tokens, salt: ctx.salt, sessions,
+        impl, fakes: trackedFakes, base, tokens: ctx.tokens, salt: ctx.salt, sessions,
+        async settle() { steps.push({ kind: 'settle' }); await settle(); },
+        async sleep(ms) { steps.push({ kind: 'sleep', ms }); await sleep(ms); },
+        async authorize(location) {
+            steps.push({ kind: 'authorize' });
+            const response = await fetch(location, { redirect: 'manual' });
+            const callback = new URL(response.headers.get('location'));
+            return callback.pathname + callback.search;
+        },
+        async popscoreIdle() {
+            steps.push({ kind: 'popscore-idle' });
+            for (let i = 0; i < 100; i++) {
+                const status = await (await fetch(`${base}/api/popscore`, { headers: { cookie: `gr_session=${sessionId('admin')}` } })).json();
+                if (!status.running) break;
+                await sleep(100);
+            }
+        },
         async req(name, opts = {}) {
             const method = opts.method ?? (opts.json !== undefined || opts.form !== undefined || opts.body !== undefined ? 'POST' : 'GET');
             const headers = { ...(opts.headers ?? {}) };
@@ -138,6 +166,9 @@ async function runImpl(impl, index, ctx) {
                 headers['content-type'] = 'application/x-www-form-urlencoded';
                 body = typeof opts.form === 'string' ? opts.form : new URLSearchParams(opts.form).toString();
             }
+            steps.push({ kind: 'req', name, method, path: opts.fromAuthorize ? '<callback>' : normalize.tokens(opts.path ?? '/'),
+                headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, normalize.tokens(v)])), body: body == null ? null : normalize.tokens(body),
+                compareBody: opts.compareBody !== false, isStatic: (opts.path ?? '').startsWith('/static/') });
             const response = await rawRequest(port, method, opts.path ?? '/', headers, body);
             const buffer = response.body;
             records.push(record(name, response, buffer, normalize, { compareBody: opts.compareBody !== false, isStatic: (opts.path ?? '').startsWith('/static/') }));
@@ -154,6 +185,7 @@ async function runImpl(impl, index, ctx) {
     const dbNormalize = tokenNormalizer(known);
     return {
         records,
+        steps,
         db: dumpDatabase(dbFile, known),
         upstream: summarizeLog(fakes.state.log),
         mails: fakes.state.mails.map(mail => parseMail(mail, dbNormalize)).sort((a, b) => a.to.join().localeCompare(b.to.join())),
@@ -179,6 +211,11 @@ async function main() {
                 writeFileSync(path.join(dumpDir, `${index}-${impl}.json`), JSON.stringify(results.at(-1), null, 1));
             }
             console.log(`ran ${impl}: ${results.at(-1).records.length} requests in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+        }
+        if (recordDir) {
+            const { writeGolden } = await import('./record.mjs');
+            writeGolden(recordDir, { result: results[0], fixtureDir, tokens, salt, known });
+            return;
         }
         const [a, b] = results;
         let same = 0;

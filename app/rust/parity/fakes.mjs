@@ -13,7 +13,8 @@ const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', u
 
 function jwt(claims) {
     const input = `${b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'k1' }))}.${b64u(JSON.stringify(claims))}`;
-    return `${input}.${createSign('RSA-SHA256').update(input).sign(privateKey).toString('base64url')}`;
+    // Neither implementation verifies the signature; a fixed one keeps recorded tokens reproducible
+    return process.env.PARITY_FIXED_SIGNATURE ? `${input}.signature` : `${input}.${createSign('RSA-SHA256').update(input).sign(privateKey).toString('base64url')}`;
 }
 
 const readBody = req => new Promise(resolve => {
@@ -176,7 +177,8 @@ export async function startFakes() {
     }
 
     const server = http.createServer((req, res) => { handle(req, res).catch(error => { res.writeHead(500); res.end(String(error)); }); });
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    // --record pins the port: it is part of recorded URLs and tokens (tests/golden.rs uses the same)
+    await new Promise(resolve => server.listen(Number(process.env.PARITY_FAKES_PORT ?? 0), '127.0.0.1', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
 
     const smtp = net.createServer(socket => {
