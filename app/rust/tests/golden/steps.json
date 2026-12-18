@@ -1,0 +1,4135 @@
+[
+ {
+  "kind": "req",
+  "name": "healthz",
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "static app.css",
+  "method": "GET",
+  "path": "/static/app.css",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "static app.js",
+  "method": "GET",
+  "path": "/static/app.js",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "static icon.svg",
+  "method": "GET",
+  "path": "/static/icon.svg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "static icon-64.png",
+  "method": "GET",
+  "path": "/static/icon-64.png",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "static HEAD app.css",
+  "method": "HEAD",
+  "path": "/static/app.css",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "static missing file -> 404 page",
+  "method": "GET",
+  "path": "/static/missing.css",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": true
+ },
+ {
+  "kind": "req",
+  "name": "unknown page 404",
+  "method": "GET",
+  "path": "/nope",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unknown page 404 signed in",
+  "method": "GET",
+  "path": "/nope/deeper",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "trailing slash /hot/",
+  "method": "GET",
+  "path": "/hot/",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "case-insensitive /HOT",
+  "method": "GET",
+  "path": "/HOT",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "OPTIONS /",
+  "method": "OPTIONS",
+  "path": "/",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "HEAD /",
+  "method": "HEAD",
+  "path": "/",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "POST unknown with origin -> 404",
+  "method": "POST",
+  "path": "/nope",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "PUT / with origin -> 404",
+  "method": "PUT",
+  "path": "/",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "DELETE without origin -> 403",
+  "method": "DELETE",
+  "path": "/",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar from 2026-11-14",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar filtered Switch",
+  "method": "GET",
+  "path": "/?from=2026-11-14&platform=Switch",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar default",
+  "method": "GET",
+  "path": "/",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder 401 without session",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder 403 without origin",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder 403 evil origin",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://evil.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder 404 unknown game",
+  "method": "POST",
+  "path": "/api/reminders/999",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder 404 non-numeric",
+  "method": "POST",
+  "path": "/api/reminders/abc",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder on game 2",
+  "method": "POST",
+  "path": "/api/reminders/2",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder bob on game 1",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "cookie": "gr_session=sess-bob",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder non-boolean counts as off",
+  "method": "POST",
+  "path": "/api/reminders/3",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":\"yes\"}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder form body counts as off",
+  "method": "POST",
+  "path": "/api/reminders/3",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=true",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar with bells",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/reminders -> profile",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "own profile",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "reminder off game 2",
+  "method": "POST",
+  "path": "/api/reminders/2",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/reminders signed out -> login",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/reminders signed out, Accept html",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {
+   "accept": "text/html"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/reminders signed out, Accept json",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {
+   "accept": "application/json"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/reminders expired session",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {
+   "cookie": "gr_session=sess-expired"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics feed",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics HEAD",
+  "method": "HEAD",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics again for etag",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics If-None-Match -> 304",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {
+   "if-none-match": "W/\"3bf-H7G0exo9N69mEs1utMNQC0BM2T0\""
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics upper-case extension",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ICS",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics wrong token",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyrx.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics other user",
+  "method": "GET",
+  "path": "/bob/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics unknown user",
+  "method": "GET",
+  "path": "/nobody/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics empty feed (user001)",
+  "method": "GET",
+  "path": "/user001/sicFOksSjoULcUoz3CJ2PzD7qNhYeA6D.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics rotate without origin",
+  "method": "POST",
+  "path": "/reminders/ics/regenerate",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics rotate signed out",
+  "method": "POST",
+  "path": "/reminders/ics/regenerate",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics rotate",
+  "method": "POST",
+  "path": "/reminders/ics/regenerate",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics old token gone",
+  "method": "GET",
+  "path": "/alice/RGYf7jbDy9_GcOetoReBP-l_XDR-feyr.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile ?calendar=new",
+  "method": "GET",
+  "path": "/u/alice?calendar=new",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics new token",
+  "method": "GET",
+  "path": "/alice/<tok1>.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile without notice",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "other profile ?calendar=new",
+  "method": "GET",
+  "path": "/u/bob?calendar=new",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "login unsafe return",
+  "method": "GET",
+  "path": "/login?return=//evil.test",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "login return array",
+  "method": "GET",
+  "path": "/login?return=/a&return=/b",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "alice"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "login alice: /login",
+  "method": "GET",
+  "path": "/login?return=%2Fhot",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "login alice: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "logged-in /reminders",
+  "method": "GET",
+  "path": "/reminders",
+  "headers": {
+   "cookie": "gr_session=<tok2>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "logged-in profile",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok2>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "logout",
+  "method": "POST",
+  "path": "/logout",
+  "headers": {
+   "cookie": "gr_session=<tok2>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "after logout -> login",
+  "method": "GET",
+  "path": "/reminders?x=1",
+  "headers": {
+   "cookie": "gr_session=<tok2>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "logout without session",
+  "method": "POST",
+  "path": "/logout",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "logout without origin",
+  "method": "POST",
+  "path": "/logout",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "newbie"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "login new user: /login",
+  "method": "GET",
+  "path": "/login?return=%2Fu%2Fnewbie-user",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "login new user: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "new user profile",
+  "method": "GET",
+  "path": "/u/newbie-user",
+  "headers": {
+   "cookie": "gr_session=<tok3>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "new user follows alice by default",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok3>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "clash"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "login username clash: /login",
+  "method": "GET",
+  "path": "/login?return=%2Fu%2Falice-2",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "login username clash: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "clash profile (de)",
+  "method": "GET",
+  "path": "/u/alice-2",
+  "headers": {
+   "cookie": "gr_session=<tok5>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "admin"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "login admin: /login",
+  "method": "GET",
+  "path": "/login?return=%2Fadmin",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "login admin: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "admin via SSO role",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=<tok7>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "callback unknown state",
+  "method": "GET",
+  "path": "/auth/callback?code=x&state=bogus",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "callback without state",
+  "method": "GET",
+  "path": "/auth/callback?error=login_required",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "alice"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": true
+ },
+ {
+  "kind": "req",
+  "name": "login denied: /login",
+  "method": "GET",
+  "path": "/login?return=%2F",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "login denied: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "login replays old state",
+  "method": "GET",
+  "path": "/auth/callback?code=code-1&state=bogus2",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search IGDB",
+  "method": "GET",
+  "path": "/search?q=hope",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search IGDB failure falls back",
+  "method": "GET",
+  "path": "/search?q=broken",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search empty",
+  "method": "GET",
+  "path": "/search",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search signed in",
+  "method": "GET",
+  "path": "/search?q=Thing",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search quotes",
+  "method": "GET",
+  "path": "/search?q=%22quoted%22%20%5C%20game",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search repeated q",
+  "method": "GET",
+  "path": "/search?q=a&q=b",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "search no results",
+  "method": "GET",
+  "path": "/search?q=zzzzzz",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "healthz after search",
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "tentative calendar",
+  "method": "GET",
+  "path": "/?from=2026-11-25&days=40",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot page",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind tentative",
+  "method": "POST",
+  "path": "/api/reminders/5",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile with tentative",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "ics without tentative",
+  "method": "GET",
+  "path": "/alice/<tok1>.ics",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 4",
+  "method": "POST",
+  "path": "/api/reminders/4",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 60",
+  "method": "POST",
+  "path": "/api/reminders/60",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 61",
+  "method": "POST",
+  "path": "/api/reminders/61",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile upcoming and released",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "mail panel with account link",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications without origin",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications off (empty form)",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile mails off",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications on",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications unknown user",
+  "method": "POST",
+  "path": "/u/nobody/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications signed out",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications unsafe return",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-alice",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1&return=%2F%2Fevil.test",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "alice"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": "login_required"
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "silent refresh needs login: /auth/refresh",
+  "method": "GET",
+  "path": "/auth/refresh?return=%2Freminders",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "silent refresh needs login: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "refresh unsafe return",
+  "method": "GET",
+  "path": "/auth/refresh?return=%2F%2Fevil.test",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "nextUser",
+  "value": "alice"
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "silent refresh succeeds: /auth/refresh",
+  "method": "GET",
+  "path": "/auth/refresh?return=%2Fu%2Falice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "authorize"
+ },
+ {
+  "kind": "req",
+  "name": "silent refresh succeeds: /auth/callback",
+  "method": "GET",
+  "path": "<callback>",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "silentError",
+  "value": null
+ },
+ {
+  "kind": "fake",
+  "key": "deny",
+  "value": false
+ },
+ {
+  "kind": "req",
+  "name": "old session replaced by refresh",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-alice"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "refreshed session works",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters default page",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters save Switch",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&from=2026-11-14&platform=Switch",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters restored",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters URL override",
+  "method": "GET",
+  "path": "/?from=2026-11-14&platform=PlayStation+5",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters save none",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&from=2026-11-14",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters none selected page",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters empty override",
+  "method": "GET",
+  "path": "/?from=2026-11-14&filtered=1",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters save all",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&all=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters hot destination",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2Fhot&platform=PC&platform=Switch&option=PC&option=Switch",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters anonymous",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters anonymous with platforms",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2Fhot&from=2026-11-20&platform=PC&platform=Switch+2",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters without origin",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters bad destination",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F%2Fevil.test",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters unknown platform",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&platform=Invalid",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters bad from",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&from=2026-02-30",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters selection outside options",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&option=Switch&platform=PC",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters JSON body",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"destination\":\"/hot\",\"platform\":[\"PC\"]}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters JSON bad platform type",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"destination\":\"/\",\"platform\":[1]}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters 30 platforms",
+  "method": "POST",
+  "path": "/filters",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "destination=%2F&from=2026-11-14&platform=Console+0&platform=Console+1&platform=Console+2&platform=Console+3&platform=Console+4&platform=Console+5&platform=Console+6&platform=Console+7&platform=Console+8&platform=Console+9&platform=Console+10&platform=Console+11&platform=Console+12&platform=Console+13&platform=Console+14&platform=Console+15&platform=Console+16&platform=Console+17&platform=Console+18&platform=Console+19&platform=Console+20&platform=Console+21&platform=Console+22&platform=Console+23&platform=Console+24&platform=Console+25&platform=Console+26&platform=Console+27&platform=Console+28&platform=Console+29",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "filters 30 platforms page",
+  "method": "GET",
+  "path": "/?from=2026-11-14&filtered=1&platform=Console+0&platform=Console+1&platform=Console+2&platform=Console+3&platform=Console+4&platform=Console+5&platform=Console+6&platform=Console+7&platform=Console+8&platform=Console+9&platform=Console+10&platform=Console+11&platform=Console+12&platform=Console+13&platform=Console+14&platform=Console+15&platform=Console+16&platform=Console+17&platform=Console+18&platform=Console+19&platform=Console+20&platform=Console+21&platform=Console+22&platform=Console+23&platform=Console+24&platform=Console+25&platform=Console+26&platform=Console+27&platform=Console+28&platform=Console+29",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "platform too long",
+  "method": "GET",
+  "path": "/?platform=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "platform empty",
+  "method": "GET",
+  "path": "/?platform=",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "settle"
+ },
+ {
+  "kind": "req",
+  "name": "admin page refused for bob",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin page refused for aliceExpiredAdmin",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=sess-aliceExpiredAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile as admin has no widget",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin page",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore signed out",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore normal user",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "cookie": "gr_session=sess-bob",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore expired admin",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "cookie": "gr_session=sess-aliceExpiredAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/start signed out",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/start normal user",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "cookie": "gr_session=sess-bob",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/start expired admin",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "cookie": "gr_session=sess-aliceExpiredAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/cancel signed out",
+  "method": "POST",
+  "path": "/api/popscore/cancel",
+  "headers": {
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/cancel normal user",
+  "method": "POST",
+  "path": "/api/popscore/cancel",
+  "headers": {
+   "cookie": "gr_session=sess-bob",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/popscore/cancel expired admin",
+  "method": "POST",
+  "path": "/api/popscore/cancel",
+  "headers": {
+   "cookie": "gr_session=sess-aliceExpiredAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "popscore start without origin",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "popscore idle status",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "fake",
+  "key": "hold",
+  "value": true
+ },
+ {
+  "kind": "req",
+  "name": "popscore start",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "sleep",
+  "ms": 800
+ },
+ {
+  "kind": "req",
+  "name": "popscore running status",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "popscore start while running",
+  "method": "POST",
+  "path": "/api/popscore/start",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin status while popscore runs",
+  "method": "GET",
+  "path": "/api/admin/status",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "popscore cancel",
+  "method": "POST",
+  "path": "/api/popscore/cancel",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "popscore-idle"
+ },
+ {
+  "kind": "fake",
+  "key": "hold",
+  "value": false
+ },
+ {
+  "kind": "release"
+ },
+ {
+  "kind": "req",
+  "name": "popscore canceled status",
+  "method": "GET",
+  "path": "/api/popscore",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "popscore cancel when idle",
+  "method": "POST",
+  "path": "/api/popscore/cancel",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin signed out -> login",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin normal user",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar for normal user",
+  "method": "GET",
+  "path": "/",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar for admin",
+  "method": "GET",
+  "path": "/",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin page for admin",
+  "method": "GET",
+  "path": "/admin",
+  "headers": {
+   "cookie": "gr_session=sess-admin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status signed out",
+  "method": "GET",
+  "path": "/api/admin/status",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status normal",
+  "method": "GET",
+  "path": "/api/admin/status",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status admin",
+  "method": "GET",
+  "path": "/api/admin/status",
+  "headers": {
+   "cookie": "gr_session=sess-admin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status.html signed out",
+  "method": "GET",
+  "path": "/api/admin/status.html",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status.html normal",
+  "method": "GET",
+  "path": "/api/admin/status.html",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/status.html admin",
+  "method": "GET",
+  "path": "/api/admin/status.html",
+  "headers": {
+   "cookie": "gr_session=sess-admin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "POST /api/admin/status as admin",
+  "method": "POST",
+  "path": "/api/admin/status",
+  "headers": {
+   "cookie": "gr_session=sess-admin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/unknown as admin",
+  "method": "GET",
+  "path": "/api/admin/unknown",
+  "headers": {
+   "cookie": "gr_session=sess-admin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "/api/admin/unknown signed out",
+  "method": "GET",
+  "path": "/api/admin/unknown",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "public profile signed out",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "people signed out -> login",
+  "method": "GET",
+  "path": "/people",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bob as alice",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow bob",
+  "method": "POST",
+  "path": "/u/bob/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1&return=%2Fpeople",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bob followed",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "people page",
+  "method": "GET",
+  "path": "/people",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "people page as bob",
+  "method": "GET",
+  "path": "/people",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow yourself",
+  "method": "POST",
+  "path": "/u/alice/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow unknown",
+  "method": "POST",
+  "path": "/u/nobody/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow signed out",
+  "method": "POST",
+  "path": "/u/bob/follow",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow without return",
+  "method": "POST",
+  "path": "/u/user005/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unfollow",
+  "method": "POST",
+  "path": "/u/user005/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=0",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unknown profile",
+  "method": "GET",
+  "path": "/u/nobody",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "own profile, friends",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind game 2 again",
+  "method": "POST",
+  "path": "/api/reminders/2",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "own profile, shared",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bob, followed by you and bob",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bob own",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "alice as bob",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile trailing slash, upper case",
+  "method": "GET",
+  "path": "/U/alice/",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile encoded username",
+  "method": "GET",
+  "path": "/u/%61lice",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile bad encoding",
+  "method": "GET",
+  "path": "/u/%E0%A4%A",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events list",
+  "method": "GET",
+  "path": "/events",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events older",
+  "method": "GET",
+  "path": "/events?older=1",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events signed in (de default)",
+  "method": "GET",
+  "path": "/events",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event the-game-awards-2026",
+  "method": "GET",
+  "path": "/events/the-game-awards-2026",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event xbox-live",
+  "method": "GET",
+  "path": "/events/xbox-live",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event nintendo-direct-nov",
+  "method": "GET",
+  "path": "/events/nintendo-direct-nov",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event sgf-2027",
+  "method": "GET",
+  "path": "/events/sgf-2027",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event state-of-play-oct",
+  "method": "GET",
+  "path": "/events/state-of-play-oct",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event pc-gaming-show-2026",
+  "method": "GET",
+  "path": "/events/pc-gaming-show-2026",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event tgs-2026",
+  "method": "GET",
+  "path": "/events/tgs-2026",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event nope",
+  "method": "GET",
+  "path": "/events/nope",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event signed in",
+  "method": "GET",
+  "path": "/events/the-game-awards-2026",
+  "headers": {
+   "cookie": "gr_session=sess-dave"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event month view",
+  "method": "GET",
+  "path": "/events/the-game-awards-2026?layout=month",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "event HEAD",
+  "method": "HEAD",
+  "path": "/events/xbox-live",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events for etag",
+  "method": "GET",
+  "path": "/events",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events If-None-Match -> 304",
+  "method": "GET",
+  "path": "/events",
+  "headers": {
+   "if-none-match": "W/\"3690-AXFA0JT8QjQsX2X/Erw9/A43g60\""
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "events If-None-Match other",
+  "method": "GET",
+  "path": "/events",
+  "headers": {
+   "if-none-match": "W/\"nope\""
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot as carol (de)",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_session=sess-carol"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot as alice (default de)",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot as dave (en)",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_session=sess-dave"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot signed out",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe page",
+  "method": "GET",
+  "path": "/unsubscribe/alice/1gb0HFCdV8C_Uwc9s1xQ58RnwEqShiNhSEbLlPWqDPw",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe page HEAD",
+  "method": "HEAD",
+  "path": "/unsubscribe/alice/1gb0HFCdV8C_Uwc9s1xQ58RnwEqShiNhSEbLlPWqDPw",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe wrong token",
+  "method": "GET",
+  "path": "/unsubscribe/alice/wrong",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe other user",
+  "method": "GET",
+  "path": "/unsubscribe/bob/1gb0HFCdV8C_Uwc9s1xQ58RnwEqShiNhSEbLlPWqDPw",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe user without email",
+  "method": "GET",
+  "path": "/unsubscribe/noemail/XYDCCS_4Hv4v-atYqpaoibiraTQU4U212Bcpi2EF2VU",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe de user page",
+  "method": "GET",
+  "path": "/unsubscribe/carol/ikdejOhsl5SyoWDIG8f6shYRhRrnLyxas7MqeoguddI",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe one-click POST",
+  "method": "POST",
+  "path": "/unsubscribe/alice/1gb0HFCdV8C_Uwc9s1xQ58RnwEqShiNhSEbLlPWqDPw",
+  "headers": {
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "List-Unsubscribe=One-Click",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe page when off",
+  "method": "GET",
+  "path": "/unsubscribe/alice/1gb0HFCdV8C_Uwc9s1xQ58RnwEqShiNhSEbLlPWqDPw",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe POST wrong token",
+  "method": "POST",
+  "path": "/unsubscribe/alice/wrong",
+  "headers": {
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "List-Unsubscribe=One-Click",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "unsubscribe POST signed in other user",
+  "method": "POST",
+  "path": "/unsubscribe/dave/_OWjy6jFQonFrtl1UKnGqcZwCwn3fWe2NQCiG97VSKo",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://mail.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications back on",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "own mail settings",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "no mail settings on others",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "notifications for others refused",
+  "method": "POST",
+  "path": "/u/bob/notifications",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=0",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin sees mail settings",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=sess-bobAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin sees user without email",
+  "method": "GET",
+  "path": "/u/noemail",
+  "headers": {
+   "cookie": "gr_session=sess-bobAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin turns mails off",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=sess-bobAdmin",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=0&return=%2Fu%2Falice",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "owner turns mails on",
+  "method": "POST",
+  "path": "/u/alice/notifications",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api signed out",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api without origin",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api non-boolean",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":\"no\"}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api other user",
+  "method": "POST",
+  "path": "/api/users/bob/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api unknown user",
+  "method": "POST",
+  "path": "/api/users/nobody/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api off",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":false}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api admin on",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=sess-bobAdmin",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api form body",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/x-www-form-urlencoded",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "enabled=true",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api malformed JSON",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":",
+  "compareBody": false,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api JSON array",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "[true]",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "api too large",
+  "method": "POST",
+  "path": "/api/users/alice/notifications",
+  "headers": {
+   "content-type": "application/json",
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test"
+  },
+  "body": "{\"enabled\":true,\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "mail API page attributes",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "followers modal own",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=sess-bob"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "followers count for others",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "followers for admins",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_session=sess-aliceAdmin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow carol",
+  "method": "POST",
+  "path": "/u/carol/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "carol reminds game 1",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "cookie": "gr_session=sess-carol",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "follow dave",
+  "method": "POST",
+  "path": "/u/dave/follow",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "enabled=1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "dave reminds game 1",
+  "method": "POST",
+  "path": "/api/reminders/1",
+  "headers": {
+   "cookie": "gr_session=sess-dave",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "several friends on a game",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "several friends on the calendar",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "alice reminds old hit",
+  "method": "POST",
+  "path": "/api/reminders/70",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bob reminds old hit",
+  "method": "POST",
+  "path": "/api/reminders/70",
+  "headers": {
+   "cookie": "gr_session=sess-bob",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "tracked by friends only upcoming",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view unknown",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=profile&view=sideways&return=%2Fu%2Falice",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view profile month",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=profile&view=month&return=%2Fu%2Falice",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile month view",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar still cards",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view discovery month",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=discovery&view=month&return=%2F%3Ffrom%3D2026-11-14%26layout%3Dgrid%26x%3D1",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar month view",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar one-off grid",
+  "method": "GET",
+  "path": "/?from=2026-11-14&layout=grid",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot month view",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot month page 2027-03",
+  "method": "GET",
+  "path": "/hot?m_hot=2027-03",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view signed out cookie",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=discovery&view=month&return=%2Fhot",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view unsafe return",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=discovery&view=grid&return=%2F%2Fevil.test",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view return only layout",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=discovery&view=grid&return=%2F%3Flayout%3Dmonth",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot with view cookie",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_view_discovery=month; gr_view_profile=month"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile with view cookie",
+  "method": "GET",
+  "path": "/u/bob",
+  "headers": {
+   "cookie": "gr_view_profile=month"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "bad view cookie",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_view_discovery=sideways"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "malformed cookie encoding",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {
+   "cookie": "gr_view_discovery=%E0%A4%A"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind January Thing",
+  "method": "POST",
+  "path": "/api/reminders/80",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile months current",
+  "method": "GET",
+  "path": "/u/alice",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile months ?m_tracked=2026-12",
+  "method": "GET",
+  "path": "/u/alice?m_tracked=2026-12",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile months ?m_tracked=2027-01",
+  "method": "GET",
+  "path": "/u/alice?m_tracked=2027-01",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile months ?m_tracked=2027-05",
+  "method": "GET",
+  "path": "/u/alice?m_tracked=2027-05",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile months ?m_tracked=2026-11&x=1",
+  "method": "GET",
+  "path": "/u/alice?m_tracked=2026-11&x=1",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "month grid 2026-02-01",
+  "method": "GET",
+  "path": "/?from=2026-02-01",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "month grid 2026-08-01",
+  "method": "GET",
+  "path": "/?from=2026-08-01",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "month grid 2026-11-01",
+  "method": "GET",
+  "path": "/?from=2026-11-01",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "month grid 2027-02-10",
+  "method": "GET",
+  "path": "/?from=2027-02-10",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 300",
+  "method": "POST",
+  "path": "/api/reminders/300",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 301",
+  "method": "POST",
+  "path": "/api/reminders/301",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "remind 302",
+  "method": "POST",
+  "path": "/api/reminders/302",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/json"
+  },
+  "body": "{\"enabled\":true}",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar month fits days",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "profile month fixed days",
+  "method": "GET",
+  "path": "/u/alice?m_tracked=2026-11",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view profile grid again",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=profile&view=grid&return=%2Fu%2Falice",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "view discovery grid again",
+  "method": "POST",
+  "path": "/view",
+  "headers": {
+   "cookie": "gr_session=<tok8>",
+   "origin": "https://gamereleases.example.test",
+   "content-type": "application/x-www-form-urlencoded"
+  },
+  "body": "scope=discovery&view=grid&return=%2F",
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-11-10",
+  "method": "GET",
+  "path": "/?from=2026-11-10",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-12-20",
+  "method": "GET",
+  "path": "/?from=2026-12-20",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-11-14",
+  "method": "GET",
+  "path": "/?from=2026-11-14",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-11-20",
+  "method": "GET",
+  "path": "/?from=2026-11-20",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2027-05-01",
+  "method": "GET",
+  "path": "/?from=2027-05-01",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-10-01",
+  "method": "GET",
+  "path": "/?from=2026-10-01",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=abc",
+  "method": "GET",
+  "path": "/?days=abc",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=0",
+  "method": "GET",
+  "path": "/?days=0",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=100",
+  "method": "GET",
+  "path": "/?days=100",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=7&from=2027-01-04",
+  "method": "GET",
+  "path": "/?days=7&from=2027-01-04",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=3x",
+  "method": "GET",
+  "path": "/?days=3x",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?days=-5",
+  "method": "GET",
+  "path": "/?days=-5",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-13-45",
+  "method": "GET",
+  "path": "/?from=2026-13-45",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-11-14&from=2026-11-15",
+  "method": "GET",
+  "path": "/?from=2026-11-14&from=2026-11-15",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-12-31&days=1&all=1",
+  "method": "GET",
+  "path": "/?from=2026-12-31&days=1&all=1",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-12-31&all=1",
+  "method": "GET",
+  "path": "/?from=2026-12-31&all=1",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?layout=month",
+  "method": "GET",
+  "path": "/?layout=month",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?layout=month&from=2027-02-10&platform=Xbox+Series+X",
+  "method": "GET",
+  "path": "/?layout=month&from=2027-02-10&platform=Xbox+Series+X",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?layout=sideways",
+  "method": "GET",
+  "path": "/?layout=sideways",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?layout=month&layout=grid",
+  "method": "GET",
+  "path": "/?layout=month&layout=grid",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /hot?layout=month&m_hot=2027-03",
+  "method": "GET",
+  "path": "/hot?layout=month&m_hot=2027-03",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /hot?platform=PC&platform=Switch",
+  "method": "GET",
+  "path": "/hot?platform=PC&platform=Switch",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /hot?filtered=1",
+  "method": "GET",
+  "path": "/hot?filtered=1",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?filtered=1&platform=PC&platform=Switch%202",
+  "method": "GET",
+  "path": "/?filtered=1&platform=PC&platform=Switch%202",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?filtered=2",
+  "method": "GET",
+  "path": "/?filtered=2",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /?from=2026-11-14&q=%ZZ",
+  "method": "GET",
+  "path": "/?from=2026-11-14&q=%ZZ",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "calendar /hot?m_hot=1999-01&layout=month",
+  "method": "GET",
+  "path": "/hot?m_hot=1999-01&layout=month",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail from IGDB",
+  "method": "GET",
+  "path": "/games/1/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail cached",
+  "method": "GET",
+  "path": "/games/1/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail cached in fixture",
+  "method": "GET",
+  "path": "/games/2/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail stale refetched",
+  "method": "GET",
+  "path": "/games/6/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail IGDB failure",
+  "method": "GET",
+  "path": "/games/7/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail IGDB empty",
+  "method": "GET",
+  "path": "/games/8/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail unknown",
+  "method": "GET",
+  "path": "/games/999/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail non-numeric",
+  "method": "GET",
+  "path": "/games/abc/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail fractional",
+  "method": "GET",
+  "path": "/games/1.5/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail signed in",
+  "method": "GET",
+  "path": "/games/1/detail",
+  "headers": {
+   "cookie": "gr_session=<tok8>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail tentative (de user)",
+  "method": "GET",
+  "path": "/games/5/detail",
+  "headers": {
+   "cookie": "gr_session=sess-carol"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "detail search result",
+  "method": "GET",
+  "path": "/games/50/detail",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "hot page CSP and dialog",
+  "method": "GET",
+  "path": "/hot",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview",
+  "method": "GET",
+  "path": "/yt/abcDEF12345.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview cached",
+  "method": "GET",
+  "path": "/yt/abcDEF12345.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview HEAD",
+  "method": "HEAD",
+  "path": "/yt/abcDEF12345.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview traversal",
+  "method": "GET",
+  "path": "/yt/..%2F..%2Fetc.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview upstream 404",
+  "method": "GET",
+  "path": "/yt/missing12345.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview too short",
+  "method": "GET",
+  "path": "/yt/short.jpg",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "video preview wrong extension",
+  "method": "GET",
+  "path": "/yt/abcDEF12345.png",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "healthz at the end",
+  "method": "GET",
+  "path": "/healthz",
+  "headers": {},
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "admin status at the end",
+  "method": "GET",
+  "path": "/api/admin/status",
+  "headers": {
+   "cookie": "gr_session=sess-admin"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ },
+ {
+  "kind": "req",
+  "name": "people at the end",
+  "method": "GET",
+  "path": "/people",
+  "headers": {
+   "cookie": "gr_session=<tok3>"
+  },
+  "body": null,
+  "compareBody": true,
+  "isStatic": false
+ }
+]

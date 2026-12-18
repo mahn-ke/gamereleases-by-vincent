@@ -13,16 +13,18 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 // Replaces tokens that are not part of the fixture with <tok1>, <tok2>, ... in order of appearance
 export function tokenNormalizer(known) {
     const seen = new Map();
-    return text => text
-        .replace(TOKEN, token => {
-            if (known.has(token) || /^[a-z]+$/i.test(token) || /^\d+$/.test(token)) return token;
-            if (!seen.has(token)) seen.set(token, `<tok${seen.size + 1}>`);
-            return seen.get(token);
-        })
+    const tokens = text => text.replace(TOKEN, token => {
+        if (known.has(token) || /^[a-z]+$/i.test(token) || /^\d+$/.test(token)) return token;
+        if (!seen.has(token)) seen.set(token, `<tok${seen.size + 1}>`);
+        return seen.get(token);
+    });
+    // Recorded requests only get the token placeholders (state=bogus must stay as sent)
+    const normalize = text => tokens(text)
         .replace(/([?&](?:amp;)?(?:state|code_challenge)=|%3Fstate%3D|%26state%3D)[A-Za-z0-9_-]+/g, '$1<random>')
         .replace(UUID, '<uuid>')
         .replace(/<dt>Uptime<\/dt><dd>[^<]*<\/dd>/g, '<dt>Uptime</dt><dd><uptime></dd>')
         .replace(/"uptimeSeconds":\d+/g, '"uptimeSeconds":<uptime>');
+    return Object.assign(normalize, { tokens });
 }
 
 const HEADERS = ['content-type', 'cache-control', 'location', 'content-security-policy', 'x-content-type-options', 'referrer-policy', 'vary', 'etag', 'content-length', 'allow', 'content-disposition'];
