@@ -11,10 +11,10 @@ covers, platforms, trailers and a reminder bell per game.
 
 ## Events
 
-`/events` lists the big showcases among IGDB [events](https://api-docs.igdb.com/#event) oldest first, grouped by month: by default current and upcoming ones plus the past 7 days, with a **Show older events** button for the rest of the last 400 days. Each row shows the event's time and a **Live now** or countdown badge ("Tomorrow", "In 5 days"). Shown are Summer Game Fest, The Game Awards, Nintendo Directs (and other "Direct"s), Xbox and PlayStation events (including State of Play), PC Gaming Show and gamescom Opening Night Live (`isShowcase` in `app/src/events.js`). Summer Game Fest partner showcases, fan "Modding Directs" and other events are not synced. An event page shows its date and time in Europe/Berlin ("Fri, Dec 11 2026: 1:30 – 5:30") and its games in airing order, like Hot, with the trailer shown at the event behind the play button.
+`/events` lists the big showcases among IGDB [events](https://api-docs.igdb.com/#event) oldest first, grouped by month: by default current and upcoming ones plus the past 7 days, with a **Show older events** button for the rest of the last 400 days. Each row shows the event's time and a **Live now** or countdown badge ("Tomorrow", "In 5 days"). Shown are Summer Game Fest, The Game Awards, Nintendo Directs (and other "Direct"s), Xbox and PlayStation events (including State of Play), PC Gaming Show and gamescom Opening Night Live (`is_showcase` in `app/rust/src/events.rs`). Summer Game Fest partner showcases, fan "Modding Directs" and other events are not synced. An event page shows its date and time in Europe/Berlin ("Fri, Dec 11 2026: 1:30 – 5:30") and its games in airing order, like Hot, with the trailer shown at the event behind the play button.
 
 IGDB's game list per event is unordered. The order comes from, in priority:
-1. a hand-curated airing order in `app/src/event-orders.js`, matched by game name (case, punctuation and roman numerals are ignored; aliases cover renames). The Game Awards 2026 is curated from Worthplaying's roundup, cross-checked against the presenters' order of appearance on Wikipedia;
+1. a hand-curated airing order in `app/rust/src/events.rs` (`TGA_2026`), matched by game name (case, punctuation and roman numerals are ignored; aliases cover renames). The Game Awards 2026 is curated from Worthplaying's roundup, cross-checked against the presenters' order of appearance on Wikipedia;
 2. the order IGDB editors attached the event's trailers (game video IDs ascend as they are added, which during a live show follows the broadcast);
 3. the remaining games as IGDB lists them.
 
@@ -28,7 +28,7 @@ Every user has a profile at `/u/<username>` with their avatar (initials of the u
 
 ## Game details
 
-Clicking a game's cover (or its name in month view) opens a modal instead of IGDB; Cmd/Ctrl-click still opens IGDB. A spinner covers the cover until the details and all their images have loaded (at most 8 seconds), then the modal opens complete. It shows release date, platforms, the bell, the summary, store / community / other links sorted by domain (`app/src/links.js`, named buttons rather than brand logos) and a media carousel with trailers first, then screenshots and artworks: ← → keys or buttons step through it and loop at both ends. On desktop the thumbnail strip is inset between round ‹ › buttons, centred on the thumbnails, that scroll it by 80% of its visible width; each only shows while there is more in its direction. On touch screens there are no buttons: the strip is swiped, sized so the last visible thumbnail is cut in half under a fade, and ends with half a thumbnail of empty room, so the fade never covers the last one. Mouse clicks leave no focus ring; keyboard focus shows in the app's own colours instead of the browser's blue. Details come from IGDB on first view and are cached for a day in `game_details`; when IGDB is unreachable the cached state is shown. Trailer previews are proxied through `/yt/<id>.jpg`, and the `youtube-nocookie.com` player only loads after clicking play, so opening a modal sends nothing to Google. The local sample data gives every game a sample trailer (Blender's "Big Buck Bunny") and eight drawn screenshots.
+Clicking a game's cover (or its name in month view) opens a modal instead of IGDB; Cmd/Ctrl-click still opens IGDB. A spinner covers the cover until the details and all their images have loaded (at most 8 seconds), then the modal opens complete. It shows release date, platforms, the bell, the summary, store / community / other links sorted by domain (`classify_links` in `app/rust/src/feeds.rs`, named buttons rather than brand logos) and a media carousel with trailers first, then screenshots and artworks: ← → keys or buttons step through it and loop at both ends. On desktop the thumbnail strip is inset between round ‹ › buttons, centred on the thumbnails, that scroll it by 80% of its visible width; each only shows while there is more in its direction. On touch screens there are no buttons: the strip is swiped, sized so the last visible thumbnail is cut in half under a fade, and ends with half a thumbnail of empty room, so the fade never covers the last one. Mouse clicks leave no focus ring; keyboard focus shows in the app's own colours instead of the browser's blue. Details come from IGDB on first view and are cached for a day in `game_details`; when IGDB is unreachable the cached state is shown. Trailer previews are proxied through `/yt/<id>.jpg`, and the `youtube-nocookie.com` player only loads after clicking play, so opening a modal sends nothing to Google. The local sample data gives every game a sample trailer (Blender's "Big Buck Bunny") and eight drawn screenshots.
 
 ## Card and month views
 
@@ -38,7 +38,7 @@ Profile sections and the discovery pages (Calendar, Hot, event pages) switch bet
 
 ## Languages
 
-The site and mails come in English (US) and German. Signed-in users get the language chosen in their SSO account (Keycloak's account console → language; the `locale` claim of the `profile` scope), read on every login and SSO refresh. Users who never chose one get `DEFAULT_USER_LOCALE` (`de` on the deployed instance, `en` otherwise); signed-out visitors always get English. Mails use the recipient's language. Texts live in `app/src/i18n.js`.
+The site and mails come in English (US) and German. Signed-in users get the language chosen in their SSO account (Keycloak's account console → language; the `locale` claim of the `profile` scope), read on every login and SSO refresh. Users who never chose one get `DEFAULT_USER_LOCALE` (`de` on the deployed instance, `en` otherwise); signed-out visitors always get English. Mails use the recipient's language. Texts live in `app/rust/src/i18n.rs`.
 
 ## Release mails
 
@@ -47,9 +47,9 @@ Mails have a plain-text part and an HTML part in the site's dark theme: an "Upco
 To check the layout:
 
 ```sh
-cd app
-node scripts/mail-preview.js /tmp/mail-preview                     # writes sample .html, .no-style.html and .txt files
-node scripts/mail-preview.js /tmp/mail-preview --smtp 127.0.0.1:1125  # also sends them, e.g. to the local Mailpit below
+cd app/rust
+cargo run --release -- mail-preview /tmp/mail-preview                      # writes sample .html, .no-style.html and .txt files
+cargo run --release -- mail-preview /tmp/mail-preview --smtp 127.0.0.1:1125  # also sends them, e.g. to the local Mailpit below
 ```
 
 Open the `.html` files in Firefox (Thunderbird's engine) and Chrome; `.no-style.html` shows what clients that drop `<style>` blocks display. Mailpit's "HTML Check" tab reports client support (caniemail data) for Outlook, Gmail, Thunderbird and others. Outlook desktop's Word engine and Gmail cannot be rendered in Docker; use that check or a paid preview service (Litmus, Email on Acid) for them.
@@ -62,7 +62,7 @@ By default, every platform is enabled except **iOS, Android, Mac, Linux, browser
 
 ## Ranking, popularity and refresh administration
 
-Wherever games are ranked rather than listed by date or name, the app uses one order, defined once in `app/src/ranking.js` for SQL and JavaScript alike: **IGDB hypes** (the hotness the badges show) descending, then **popularity** (50% IGDB Want to Play + 50% IGDB Visits, from [IGDB PopScore](https://api-docs.igdb.com/#popscore)) descending, then local reminders, then name and ID. That covers the Calendar's days (within each date-precision group), Hot, month calendar days, profiles within a day, and search results (instead of IGDB's text relevance). Dates stay chronological, including month/quarter/year estimates, and event pages keep their airing order.
+Wherever games are ranked rather than listed by date or name, the app uses one order, defined once in `app/rust/src/events.rs` (`HOTNESS_ORDER_SQL` and `by_hotness`) for SQL and Rust alike: **IGDB hypes** (the hotness the badges show) descending, then **popularity** (50% IGDB Want to Play + 50% IGDB Visits, from [IGDB PopScore](https://api-docs.igdb.com/#popscore)) descending, then local reminders, then name and ID. That covers the Calendar's days (within each date-precision group), Hot, month calendar days, profiles within a day, and search results (instead of IGDB's text relevance). Dates stay chronological, including month/quarter/year estimates, and event pages keep their airing order.
 
 Missing metrics contribute zero. A successful zero-valued snapshot is cached, not repeatedly fetched. Missing snapshots are filled asynchronously at startup and after games are cached by sync/search. Full refreshes run daily at **07:00 Europe/Berlin**, including daylight-saving changes. One missed latest scheduled run is caught up at startup. Manual runs never move the next scheduled time.
 
@@ -93,11 +93,13 @@ Without IGDB credentials the app still serves cached data; without SMTP settings
 
 ## Development
 
+The server is the Rust binary in `app/rust`; `app/public` holds the browser code (`app.js`, `app.css`), which the binary embeds and serves under `/static`.
+
 ```sh
-cd app
-npm ci
-npm test
-DATA_DIR=./data APP_BASE_URL=http://localhost:3000 npm start
+cd app/rust
+cargo test                                                     # unit, ported scenario and golden tests
+DATA_DIR=./data APP_BASE_URL=http://localhost:3000 cargo run --release
+cd .. && npm test                                              # browser code (public/app.js), Node only
 ```
 
 ### Local instance with test users
@@ -112,18 +114,11 @@ Without IGDB credentials it serves offline fixtures from `dev/data/fixtures`: fa
 
 The Docker build runs the test suite, so a failing test fails the deployment.
 
-### Rust server
+### Server, tests and goldens
 
-The production image (`app/Dockerfile`) runs the Rust port in `app/rust`, a drop-in replacement for `app/main.js`: the same routes, pages (byte for byte), cookies, sessions, ICS and unsubscribe tokens, environment variables, SQLite file, schema and migrations, background jobs (IGDB sync, live events, popularity refresh, release mails) and the same port, `/healthz` and `/app/data` volume. The JS app stays the reference: `app/Dockerfile.node` still builds it, e.g. for a rollback. The container starts as root only to hand `/app/data` to the user `app` (volumes written by the Node image belong to root) and then runs the server unprivileged.
+The server in `app/rust` replaced the former Node/Express server (`app/main.js`, `app/src`) with the same routes, pages (byte for byte), cookies, sessions, ICS and unsubscribe tokens, environment variables, SQLite file, schema and migrations, background jobs and the same port, `/healthz` and `/app/data` volume. The container starts as root only to hand `/app/data` to the user `app` and then runs the server unprivileged; the image has no Node.js.
 
-```sh
-cd app/rust
-cargo test                          # unit tests and the ported JS test scenarios
-cargo build --release
-cd .. && node rust/parity/run.mjs   # JS app vs Rust binary: every HTTP scenario, DB, upstream calls and mails
-```
-
-The parity harness starts both servers against copies of one synthetic fixture with fake IGDB, Twitch, OIDC, SMTP and YouTube upstreams and a frozen clock (`GAMERELEASES_TEST_*` variables, for tests only) and diffs status, headers, bodies, the final databases, the upstream requests and the mails. The Docker build runs it too, after `cargo test` and `npm test`.
+`app/rust/tests/golden.rs` holds the behaviour of the former JS server: `tests/golden` was recorded from it (336 HTTP scenarios after the JS tests and every route, with fake IGDB, Twitch, OIDC, SMTP and YouTube upstreams and a frozen clock via the test-only `GAMERELEASES_TEST_*` variables) and the test replays the scenarios against the Rust binary and compares every response, the final database, the upstream requests and the mails. The recorder (`app/rust/parity/run.mjs --record`) needs the JS server, so it is only in the history: to change the recorded behaviour itself, check out the commit before the one that deleted it (`git log --diff-filter=D -1 --format=%H -- app/main.js`, then its parent `^`) and run `node rust/parity/run.mjs --record rust/tests/golden` in `app`. `dev-seed` and `mail-preview` are commands of the binary (`gamereleases dev-seed <dir>`, `gamereleases mail-preview [dir] [--smtp host:port]`).
 
 ## Verifying a backup
 
@@ -135,9 +130,8 @@ restic -r "$RESTIC_ROOT/gamereleases" restore latest --path /data --target /tmp/
 scripts/verify-backup.sh /tmp/gamereleases-restore            # finds data/gamereleases.sqlite
 # or straight from a Docker volume (copied read-only)
 scripts/verify-backup.sh --volume gamereleases_data
-# also start the JS app on a second copy and compare the public pages; or test a built image
-scripts/verify-backup.sh /tmp/gamereleases-restore --compare-js
+# or test a built image
 scripts/verify-backup.sh /tmp/gamereleases-restore --image ghcr.io/mahn-ke/gamereleases-by-vincent:latest
 ```
 
-It runs `PRAGMA integrity_check` and `foreign_key_check`, compares tables, columns and indexes with the schema of `app/src/db.js`, prints row counts per table, starts the server (configuration from your shell, like `docker-compose.yml`: `APP_BASE_URL`, `OAUTH_*`, `DEFAULT_*`) and requests the main pages, a game modal, a user's profile and ICS feed, an existing unsubscribe link (GET only) and, with `OAUTH_URL` set, the SSO redirect, then checks the schema again after the server's migrations. It needs `sqlite3`, `curl` and `openssl` (plus `cargo`, `node` or `docker` for the chosen mode) and exits non-zero on any failure.
+It runs `PRAGMA integrity_check` and `foreign_key_check`, compares tables, columns and indexes with the server's schema, prints row counts per table, starts the server (configuration from your shell, like `docker-compose.yml`: `APP_BASE_URL`, `OAUTH_*`, `DEFAULT_*`) and requests the main pages, a game modal, a user's profile and ICS feed, an existing unsubscribe link (GET only) and, with `OAUTH_URL` set, the SSO redirect, then checks the schema again after the server's migrations. It needs `sqlite3`, `curl` and `openssl` (plus `cargo` or `docker` for the chosen mode) and exits non-zero on any failure.

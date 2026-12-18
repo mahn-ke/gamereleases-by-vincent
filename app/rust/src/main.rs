@@ -1,4 +1,4 @@
-// main.js: configuration from the environment, the database in DATA_DIR, the HTTP server on PORT
+// The server: configuration from the environment, the database in DATA_DIR, the HTTP server on PORT
 // and the background jobs (IGDB sync, event sync, popularity refresh, release mails)
 
 use gamereleases::{build, clock, config::Config};
@@ -6,6 +6,35 @@ use gamereleases::{build, clock, config::Config};
 #[tokio::main]
 async fn main() {
     clock::init_from_env();
+    // Developer commands; without arguments the binary is the server
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("dev-seed") => {
+            let Some(dir) = args.get(1) else {
+                eprintln!("usage: gamereleases dev-seed <data dir>");
+                std::process::exit(2);
+            };
+            if let Err(error) = gamereleases::devtools::dev_seed(std::path::Path::new(dir)) {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("mail-preview") => {
+            let smtp = args.iter().position(|a| a == "--smtp").and_then(|i| args.get(i + 1)).cloned();
+            let dir = args.iter().skip(1).find(|a| !a.starts_with("--") && Some(*a) != smtp.as_ref()).cloned().unwrap_or_else(|| "mail-preview".into());
+            if let Err(error) = gamereleases::devtools::mail_preview(std::path::Path::new(&dir), smtp.as_deref()).await {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some(other) => {
+            eprintln!("unknown command {other}; usage: gamereleases [dev-seed <data dir> | mail-preview [out dir] [--smtp host:port]]");
+            std::process::exit(2);
+        }
+        None => {}
+    }
     let config = match Config::from_env() {
         Ok(config) => config,
         Err(error) => {

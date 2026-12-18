@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 use crate::clock::now_s;
 use crate::events::{COMMON_PLATFORMS, HOTNESS_ORDER_SQL, POPULARITY_SQL, PRECISION_RANK, enabled_by_default, order_platforms};
 
-/// The SCHEMA string of db.js, byte for byte
+/// The schema as the former JS server (db.js) created it, byte for byte, so new and existing
+/// databases carry the same table definitions
 pub const SCHEMA: &str = include_str!("schema.sql");
 pub const DB_FILE: &str = "gamereleases.sqlite";
 

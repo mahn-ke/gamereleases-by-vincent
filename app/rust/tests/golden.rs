@@ -1,6 +1,6 @@
 // Golden test: the behaviour of the former JS server, frozen. tests/golden/ was recorded from the JS
-// app (app/main.js) by app/rust/parity/run.mjs --record, at the last commit that still had the JS
-// server (see the README). This test runs the Rust binary against the same fixture database and the
+// app (app/main.js) by app/rust/parity/run.mjs --record, which only exists before the commit that
+// deleted the JS server (`git log --diff-filter=D -1 -- app/main.js`; see the README). This test runs the Rust binary against the same fixture database and the
 // same fake Twitch/IGDB, OIDC, SMTP and YouTube upstreams (ported from parity/fakes.mjs), replays every
 // recorded step (requests, fake state changes, waits) and compares, after the same normalisation of
 // random values, every response (status, relevant headers, body), the final database, the upstream

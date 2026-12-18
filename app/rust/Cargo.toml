@@ -2,7 +2,7 @@
 name = "gamereleases"
 version = "0.1.0"
 edition = "2024"
-description = "Rust port of the gamereleases server (drop-in replacement for app/main.js)"
+description = "The gamereleases server (replaced the former Node/Express server)"
 license = "AGPL-3.0-or-later"
 publish = false
 
