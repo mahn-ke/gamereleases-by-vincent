@@ -50,6 +50,8 @@ create table if not exists reminders (
     created_at integer not null,
     primary key (user_id, game_id)
 );
+-- reminder counts per game (every card); the primary key starts with user_id
+create index if not exists reminders_game on reminders(game_id);
 create table if not exists notifications (
     user_id integer not null references users(id) on delete cascade,
     game_id integer not null,

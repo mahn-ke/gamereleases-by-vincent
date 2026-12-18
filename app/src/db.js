@@ -57,6 +57,8 @@ create table if not exists reminders (
     created_at integer not null,
     primary key (user_id, game_id)
 );
+-- reminder counts per game (every card); the primary key starts with user_id
+create index if not exists reminders_game on reminders(game_id);
 create table if not exists notifications (
     user_id integer not null references users(id) on delete cascade,
     game_id integer not null,
@@ -354,7 +356,9 @@ export class Store {
     // Release cards for a day range, one per game and day, with the viewer's reminder state
     releasesBetween(fromDay, toDay, { userId = null, platforms = null } = {}) {
         if (platforms?.length === 0) return [];
-        const platformFilter = platforms ? `and r.game_id in (select game_id from releases p where p.day = r.day and p.precision = r.precision and p.platform in (${platforms.map(() => '?').join(',')}))` : '';
+        // Per row via the primary key (game_id, day, ...): an `r.game_id in (select ... where p.day = r.day)`
+        // re-read every release of that day for every row, quadratic on days with many estimates
+        const platformFilter = platforms ? `and exists(select 1 from releases p where p.game_id = r.game_id and p.day = r.day and p.precision = r.precision and p.platform in (${platforms.map(() => '?').join(',')}))` : '';
         const rows = this.db.prepare(`select r.day, r.precision, g.*, group_concat(r.platform, char(31)) as platforms,
                 ${POPULARITY_SQL} as popularity,
                 (select count(*) from reminders m where m.game_id = g.id) as reminder_count,

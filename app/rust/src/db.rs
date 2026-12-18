@@ -631,7 +631,9 @@ impl Store {
         }
         let filter = match platforms {
             Some(p) => format!(
-                "and r.game_id in (select game_id from releases p where p.day = r.day and p.precision = r.precision and p.platform in ({}))",
+                // Per row via the primary key (game_id, day, ...); an `r.game_id in (select ... where p.day = r.day)`
+                // re-read every release of that day for every row, quadratic on days with many estimates
+                "and exists(select 1 from releases p where p.game_id = r.game_id and p.day = r.day and p.precision = r.precision and p.platform in ({}))",
                 placeholders(p.len())
             ),
             None => String::new(),
