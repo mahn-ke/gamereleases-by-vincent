@@ -3,7 +3,7 @@ version: "3.8"
 
 services:
   app:
-    image: ghcr.io/mahn-ke/gamereleases-by-vincent:latest@sha256:18a01495b6fd50d2b58de593f6c52522ac3c6c73bd13369369a4da3e15f181c9
+    image: ghcr.io/mahn-ke/gamereleases-by-vincent:latest@sha256:5df6976f75be43faa091e8b516e148789f988586a1a5267f59c09f91aa1129a3
     restart: unless-stopped
     ports:
       - "3000:3000"
