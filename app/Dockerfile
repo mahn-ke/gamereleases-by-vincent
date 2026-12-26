@@ -18,7 +18,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
  && cp target/release/gamereleases /usr/local/bin/gamereleases
 
 # Browser code tests (public/app.js), build only
-FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS test
+FROM node:26.15.1-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS test
 WORKDIR /app
 COPY package.json ./
 COPY public ./public
