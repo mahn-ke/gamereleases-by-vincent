@@ -3,7 +3,7 @@
 # environment as before. The build runs the Rust tests (including tests/golden.rs, the recorded
 # behaviour of the former JS server) and the browser tests; the final image has no Node.js.
 
-FROM rust:1.100-alpine3.23@sha256:3157e5819a3f58357087727fe303b55d8a135258d965fc99ad6060f33dd870c3 AS build
+FROM rust:1.101-alpine3.23@sha256:bb23459397cc77c1f1ba3b01b2ec60ac88b97ca4b8070f722828f49027aad1bd AS build
 RUN apk add --no-cache musl-dev
 WORKDIR /app
 COPY public ./public
